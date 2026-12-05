@@ -1,9 +1,9 @@
 {
-  "name": "janiops",
+  "name": "arq-insight",
   "private": true,
   "version": "1.0.0",
   "type": "module",
-  "description": "Jani Sales AI Command Center — interactive simulation by ARQ ONE AI Labs",
+  "description": "ARQ Insight — interactive business platform prototype by ARQ ONE AI Labs",
   "scripts": {
     "dev": "vite",
     "build": "vite build",

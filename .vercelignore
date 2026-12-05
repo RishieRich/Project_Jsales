@@ -1,0 +1,8 @@
+dontpustogit/
+tmp/
+node_modules/
+dist/
+.git/
+.env
+.env.local
+*.log

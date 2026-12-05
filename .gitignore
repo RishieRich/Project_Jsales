@@ -6,3 +6,9 @@ dist
 .env.local
 .vercel
 .vite
+tmp/
+
+.vercel
+.env*
+
+dontpustogit/

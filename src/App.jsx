@@ -1,1171 +1,1800 @@
-import React, { useState, useEffect, useRef } from "react";
+import React, { useMemo, useState } from "react";
+import "./styles.css";
 
-/* ─────────────────────────────────────────────────────────────
-   JANI SALES AI COMMAND CENTER
-   5 interactive modules — single-file simulation
-   Built by ARQ ONE AI Labs
-   ───────────────────────────────────────────────────────────── */
+const NAV = [
+  { id: "overview", label: "Owner overview", group: "Reports" },
+  { id: "sales", label: "Sales & revenue", group: "Reports" },
+  { id: "marketing", label: "Marketing & email", group: "Reports" },
+  { id: "operations", label: "Operations", group: "Reports" },
+  { id: "customers", label: "Customers & collections", group: "Reports" },
+  { id: "sustainability", label: "Sustainability", group: "Reports" },
+  { id: "assistant", label: "Ask ARQ", group: "AI workspace" },
+  { id: "blueprint", label: "Your platform", group: "About" },
+  { id: "contact", label: "Contact ARQ", group: "About" },
+];
 
-// ─── THEME ────────────────────────────────────────────────────
-const C = {
-  forest: "#0B4F3C",
-  forestL: "#1A6B54",
-  forestDk: "#083528",
-  kraft: "#C17A3F",
-  kraftL: "#E8A668",
-  cream: "#F7F3ED",
-  paperBg: "#FBFAF7",
-  white: "#FFFFFF",
-  dark: "#1A1F1B",
-  charcoal: "#2C3330",
-  muted: "#6B7670",
-  subtle: "#A0A8A3",
-  line: "#E5E7EB",
-  lineSoft: "#F3F4F6",
-  green: "#059669",
-  greenBg: "#ECFDF5",
-  greenBd: "#A7F3D0",
-  amber: "#D97706",
-  amberBg: "#FEF3C7",
-  amberBd: "#FDE68A",
-  red: "#DC2626",
-  redBg: "#FEF2F2",
-  redBd: "#FECACA",
-  blue: "#1E3A5F",
-  blueBg: "#EFF6FB"
-};
-
-// ─── TRANSLATIONS ─────────────────────────────────────────────
-const T = {
-  en: {
-    brand: "ARQ ONE AI LABS",
-    appName: "Jani AI Command Center",
-    appSub: "One AI operating platform for paper, trading & packaging",
-    live: "Live",
-    savingsTicker: "Value saved today (simulated)",
-    tryLabel: "Try the modules:",
-    reset: "Reset demo",
-    modules: {
-      copilot: {
-        title: "PaperOps Copilot",
-        desc: "Ask anything on WhatsApp or web. Answers pulled from YOUR SOPs, specs, certificates — in English, Hindi, or Gujarati.",
-        saving: "Saves 2+ hours per person per day"
-      },
-      quality: {
-        title: "Reel Quality AI",
-        desc: "Reads GSM, brightness, moisture, and process signals. Flags quality drift during the run — not after.",
-        saving: "₹30–50 L / year in avoidable waste"
-      },
-      dispatch: {
-        title: "Dispatch & ETA Engine",
-        desc: "Connects stock across locations with QA release and truck readiness. Confidence score on every promise date.",
-        saving: "15–20% better dispatch reliability"
-      },
-      docs: {
-        title: "Certificate & Doc AI",
-        desc: "Auto-generate mill test certificates, customer questionnaires, and compliance packs from your production + QA data.",
-        saving: "60–70% faster documentation"
-      },
-      sourcing: {
-        title: "Sourcing Radar",
-        desc: "Tracks waste paper prices, vendor lot consistency, and lead times 7–21 days ahead.",
-        saving: "₹25–60 L / year margin protected"
-      }
-    },
-    sop: {
-      intro: "Ask any question about Jani's paper grades, quality, or SOPs. I'll answer from your own documents.",
-      suggestions: [
-        "What is the GSM spec for MG Kraft 80?",
-        "Moisture limit for tissue export orders?",
-        "Export documentation for Saudi Arabia order?",
-        "Which MSDS applies to virgin tissue?"
-      ],
-      answers: [
-        "📄  MG Kraft 80 specification:\n• Basis weight: 80 ± 3 GSM\n• Tensile (MD): min 5.2 kN/m\n• Burst: min 280 kPa\n• Moisture: 6–8%\nSource: QA-SPEC-MGK-R7.pdf, page 3",
-        "📄  Tissue export orders — moisture limit:\n• Soft Crepe Tissue: 5.5–7.0% (max 7.5% at shipping)\n• Virgin Tissue: 5.0–6.5%\nExceeding 7.5% triggers automatic hold.\nSource: EXPORT-QC-SOP-v4.pdf",
-        "📄  Saudi Arabia export pack requires:\n• SASO Certificate of Conformity\n• MTC in Arabic + English\n• Halal declaration (for tissue)\n• Bill of Lading + Packing List\n• Certificate of Origin (APEDA)\nLast shipment template: Order #JS-EXP-2189",
-        "📄  Virgin Tissue MSDS:\nMSDS-VT-2024-R3.pdf covers:\n• Composition: 100% virgin bleached pulp\n• No hazardous classification (GHS)\n• Storage: RH 50–65%, away from direct sunlight\n• Food-contact grade: FDA 21 CFR 176.170 compliant"
-      ]
-    },
-    quality: {
-      title: "Live Reel — PM2 Tissue Line, Sarigam",
-      grade: "Grade: Soft Crepe Tissue 17 GSM",
-      runtime: "Runtime: 2h 14m",
-      scan: "Analyze reel",
-      scanning: "Reading sensors & lab data...",
-      resultOk: "✓ Reel within spec",
-      resultWarn: "⚠ Quality drift detected",
-      params: [
-        { name: "GSM (Basis Weight)", val: 17.3, unit: "g/m²", min: 16.5, max: 17.5, trend: "stable" },
-        { name: "Moisture", val: 7.8, unit: "%", min: 5.0, max: 7.0, trend: "rising", flag: true },
-        { name: "Brightness", val: 86.2, unit: "ISO", min: 84, max: 90, trend: "stable" },
-        { name: "Tensile (MD)", val: 142, unit: "N/m", min: 135, max: null, trend: "stable" },
-        { name: "Caliper", val: 165, unit: "µm", min: 155, max: 175, trend: "stable" },
-        { name: "Ash content", val: 12.8, unit: "%", min: null, max: 14, trend: "stable" }
-      ],
-      aiVerdict: "Moisture trending above spec (7.8% vs 7.0% max). Dryer steam pressure on section 3 has dropped 8% in last 45 min. Recommended action: increase steam to section-3 dryer to 4.2 bar before the next 600m of reel exits spec.",
-      actions: ["Alert operator on shift", "Raise QC ticket", "Pause run if >7.5%"],
-      impact: "Intervening now: saves ~420 kg of off-spec tissue = ₹42,000 avoided waste on this reel alone."
-    },
-    dispatch: {
-      title: "Open Orders — Next 72 Hours",
-      subtitle: "Stock × QA release × truck readiness",
-      statusCol: "Status",
-      promise: "Promised",
-      etaCol: "AI ETA",
-      confidence: "Confidence",
-      orders: [
-        { id: "JS-1847", customer: "Hindustan Foods", grade: "MG Kraft 80", qty: "12 MT", loc: "Sarigam", promise: "Today 6 PM", eta: "Today 5:30 PM", conf: 94, state: "ok", note: "Truck at gate. QA released." },
-        { id: "JS-1852", customer: "Emirates Trading (Dubai)", grade: "Soft Tissue 17", qty: "8 MT", loc: "Sarigam", promise: "Tomorrow AM", eta: "Tomorrow 2 PM", conf: 62, state: "risk", note: "QA hold on 3 reels — moisture. Export docs 80% ready." },
-        { id: "JS-1855", customer: "Godrej Consumer", grade: "Virgin Tissue 14", qty: "15 MT", loc: "Sarigam", promise: "Tomorrow PM", eta: "Tomorrow PM", conf: 88, state: "ok", note: "Stock ready. Truck assigned." },
-        { id: "JS-1861", customer: "Sri Lanka Paper Co.", grade: "MG Poster 90", qty: "24 MT", loc: "Baddi", promise: "Thu AM", eta: "Fri AM", conf: 41, state: "alert", note: "Production short by 6 MT. Pull 6 MT from Panchkula?" },
-        { id: "JS-1864", customer: "ITC Foods", grade: "Brown Tissue 22", qty: "5 MT", loc: "Mumbai", promise: "Fri PM", eta: "Fri 11 AM", conf: 91, state: "ok", note: "Trading stock. Ready to load." }
-      ],
-      aiSummary: "2 orders at risk today. The Sri Lanka export (JS-1861) is the biggest concern — confidence 41%. Recommended: allocate 6 MT MG Poster 90 from Panchkula to Baddi this evening. This moves confidence from 41% to 86%.",
-      act: "Apply AI recommendation"
-    },
-    docs: {
-      title: "Generate Mill Test Certificate",
-      subtitle: "Order: JS-1852 · Emirates Trading · Soft Tissue 17 GSM · 8 MT",
-      gen: "Generate MTC",
-      generating: "Pulling production, QA, and batch data...",
-      steps: [
-        "Reading QA lab records (Batch SRG-TS-2406-118)",
-        "Reading production parameters (PM2 run 2024-04-19)",
-        "Matching against Saudi SASO + customer spec",
-        "Filling MTC fields (EN + AR)",
-        "Cross-checking signatures & seals",
-        "Ready for QC manager review"
-      ],
-      mtc: {
-        header: "MILL TEST CERTIFICATE",
-        cert: "MTC No: JS/MTC/2024/1852",
-        date: "Date: 19-Apr-2026",
-        customer: "Customer: Emirates Trading LLC, Dubai",
-        grade: "Grade: Soft Crepe Tissue, 17 GSM",
-        order: "Order Ref: JS-1852  |  Batch: SRG-TS-2406-118",
-        qty: "Quantity: 8,000 kg (8 MT)",
-        tests: [
-          { k: "Basis Weight (g/m²)", v: "17.2", spec: "17 ± 0.5", pass: true },
-          { k: "Moisture (%)", v: "6.4", spec: "5.0 – 7.0", pass: true },
-          { k: "Brightness (ISO)", v: "86.8", spec: "≥ 84", pass: true },
-          { k: "Tensile MD (N/m)", v: "148", spec: "≥ 135", pass: true },
-          { k: "Caliper (µm)", v: "163", spec: "155 – 175", pass: true },
-          { k: "Ash content (%)", v: "11.9", spec: "≤ 14", pass: true }
-        ],
-        footer: "This material has been manufactured and tested in accordance with customer specification and meets all requirements.\nInspected by: QC Manager, Jani Sales — Sarigam Plant"
-      },
-      postGen: "✓ MTC generated in 12 seconds. Ready for QC signature. English + Arabic versions available."
-    },
-    sourcing: {
-      title: "Waste Paper — 14-Day AI Forecast",
-      subtitle: "Tracking 8 vendors · 3 grades · price + delay + consistency signals",
-      vendors: [
-        { name: "Shakti Waste Papers", grade: "OCC A", lotScore: 94, priceRisk: "low", delayRisk: "low", state: "ok", note: "Consistent last 6 months. Best option for PM1 next week." },
-        { name: "Gupta Traders", grade: "OCC B", lotScore: 71, priceRisk: "rising", delayRisk: "med", state: "watch", note: "3 lots in last 30 days below target fibre length. Price up 6% WoW." },
-        { name: "Mumbai Recyclers Pvt Ltd", grade: "Mixed", lotScore: 82, priceRisk: "low", delayRisk: "low", state: "ok", note: "Stable vendor. Good for Sarigam PM2." },
-        { name: "Ganesh Paper Mart", grade: "OCC A", lotScore: 58, priceRisk: "rising", delayRisk: "high", state: "alert", note: "Shipment #4491 delayed 4 days. Predicted 9-day delay on next order." },
-        { name: "Ahmedabad Fibre", grade: "OCC B", lotScore: 87, priceRisk: "low", delayRisk: "low", state: "ok", note: "Strong alternative if Ganesh slips." },
-        { name: "Surat Pulp Co.", grade: "Virgin Pulp", lotScore: 91, priceRisk: "low", delayRisk: "low", state: "ok", note: "Premium pricing holds. Good for tissue PM2." }
-      ],
-      priceSeries: [
-        { d: "Apr 5", p: 18.4 }, { d: "Apr 7", p: 18.6 }, { d: "Apr 9", p: 18.5 },
-        { d: "Apr 11", p: 19.1 }, { d: "Apr 13", p: 19.4 }, { d: "Apr 15", p: 19.8 },
-        { d: "Apr 17", p: 20.2 }, { d: "Apr 19", p: 20.5 }
-      ],
-      aiBrief: "OCC A price up 11% in 14 days — trend continues. Three signals suggest another 4–6% rise by end of April. Recommended: front-load 60% of May requirement from Shakti Waste Papers this week. Avoid Ganesh Paper Mart for next 3 weeks.",
-      applyAction: "Create purchase recommendation"
-    }
+const reports = {
+  overview: {
+    eyebrow: "Owner's morning view",
+    title: "Good morning. Here is what needs attention.",
+    description:
+      "A clear summary across sales, orders, production and collections.",
   },
-
-  hi: {
-    brand: "ARQ ONE AI LABS",
-    appName: "Jani AI Command Center",
-    appSub: "Paper, trading, aur packaging ke liye ek AI operating platform",
-    live: "Live",
-    savingsTicker: "Aaj bacha hua value (simulation)",
-    tryLabel: "Modules try karein:",
-    reset: "Demo reset karein",
-    modules: {
-      copilot: {
-        title: "PaperOps Copilot",
-        desc: "WhatsApp ya web par kuch bhi poochho. Jawab aapke SOPs, specs, certificates se aayega — English, Hindi, ya Gujarati mein.",
-        saving: "Har vyakti 2+ ghanta rozana bachata hai"
-      },
-      quality: {
-        title: "Reel Quality AI",
-        desc: "GSM, brightness, moisture, aur process signals padhta hai. Quality drift run ke dauran pakadta hai — baad mein nahi.",
-        saving: "₹30–50 L / saal waste bachat"
-      },
-      dispatch: {
-        title: "Dispatch & ETA Engine",
-        desc: "Sabhi locations ka stock, QA release, aur truck readiness ek jagah. Har promise date par confidence score.",
-        saving: "15–20% behtar dispatch reliability"
-      },
-      docs: {
-        title: "Certificate & Doc AI",
-        desc: "Mill test certificates, customer questionnaires, aur compliance packs automatic generate karein.",
-        saving: "60–70% tez documentation"
-      },
-      sourcing: {
-        title: "Sourcing Radar",
-        desc: "Waste paper prices, vendor consistency, aur lead times 7–21 din pehle track karein.",
-        saving: "₹25–60 L / saal margin bacha"
-      }
-    },
-    sop: {
-      intro: "Jani ke paper grades, quality, ya SOPs ke baare mein kuch bhi poochho. Main aapke documents se jawab doonga.",
-      suggestions: [
-        "MG Kraft 80 ka GSM spec kya hai?",
-        "Tissue export orders ke liye moisture limit?",
-        "Saudi Arabia order ke liye export docs?",
-        "Virgin tissue ke liye konsa MSDS?"
-      ],
-      answers: [
-        "📄  MG Kraft 80 specification:\n• Basis weight: 80 ± 3 GSM\n• Tensile (MD): min 5.2 kN/m\n• Burst: min 280 kPa\n• Moisture: 6–8%\nSource: QA-SPEC-MGK-R7.pdf, page 3",
-        "📄  Tissue export orders — moisture limit:\n• Soft Crepe Tissue: 5.5–7.0% (max 7.5% shipping par)\n• Virgin Tissue: 5.0–6.5%\n7.5% se upar automatic hold.\nSource: EXPORT-QC-SOP-v4.pdf",
-        "📄  Saudi Arabia export pack ke liye chahiye:\n• SASO Certificate of Conformity\n• MTC (Arabic + English)\n• Halal declaration (tissue ke liye)\n• Bill of Lading + Packing List\n• Certificate of Origin (APEDA)\nPichhla shipment template: Order #JS-EXP-2189",
-        "📄  Virgin Tissue MSDS:\nMSDS-VT-2024-R3.pdf mein:\n• Composition: 100% virgin bleached pulp\n• Hazardous classification nahi hai (GHS)\n• Storage: RH 50–65%, direct sunlight se door\n• Food-contact grade: FDA 21 CFR 176.170 compliant"
-      ]
-    },
-    quality: {
-      title: "Live Reel — PM2 Tissue Line, Sarigam",
-      grade: "Grade: Soft Crepe Tissue 17 GSM",
-      runtime: "Runtime: 2h 14m",
-      scan: "Reel analyze karein",
-      scanning: "Sensors aur lab data padh raha hoon...",
-      resultOk: "✓ Reel spec ke andar hai",
-      resultWarn: "⚠ Quality drift detect hua hai",
-      params: [
-        { name: "GSM (Basis Weight)", val: 17.3, unit: "g/m²", min: 16.5, max: 17.5, trend: "stable" },
-        { name: "Moisture", val: 7.8, unit: "%", min: 5.0, max: 7.0, trend: "rising", flag: true },
-        { name: "Brightness", val: 86.2, unit: "ISO", min: 84, max: 90, trend: "stable" },
-        { name: "Tensile (MD)", val: 142, unit: "N/m", min: 135, max: null, trend: "stable" },
-        { name: "Caliper", val: 165, unit: "µm", min: 155, max: 175, trend: "stable" },
-        { name: "Ash content", val: 12.8, unit: "%", min: null, max: 14, trend: "stable" }
-      ],
-      aiVerdict: "Moisture spec se upar trend kar raha hai (7.8% vs 7.0% max). Dryer section 3 ka steam pressure pichhle 45 min mein 8% gira hai. Recommended action: section-3 dryer ka steam 4.2 bar karein, warna agla 600m reel spec se bahar jaayega.",
-      actions: ["Shift operator ko alert karein", "QC ticket raise karein", ">7.5% hone par run pause karein"],
-      impact: "Abhi intervene karne se ~420 kg off-spec tissue bachega = ₹42,000 ka waste avoid."
-    },
-    dispatch: {
-      title: "Open Orders — Agle 72 Ghante",
-      subtitle: "Stock × QA release × truck readiness",
-      statusCol: "Status",
-      promise: "Promised",
-      etaCol: "AI ETA",
-      confidence: "Confidence",
-      orders: [
-        { id: "JS-1847", customer: "Hindustan Foods", grade: "MG Kraft 80", qty: "12 MT", loc: "Sarigam", promise: "Aaj 6 PM", eta: "Aaj 5:30 PM", conf: 94, state: "ok", note: "Truck gate par hai. QA release ho gaya." },
-        { id: "JS-1852", customer: "Emirates Trading (Dubai)", grade: "Soft Tissue 17", qty: "8 MT", loc: "Sarigam", promise: "Kal AM", eta: "Kal 2 PM", conf: 62, state: "risk", note: "3 reels par QA hold — moisture. Export docs 80% ready." },
-        { id: "JS-1855", customer: "Godrej Consumer", grade: "Virgin Tissue 14", qty: "15 MT", loc: "Sarigam", promise: "Kal PM", eta: "Kal PM", conf: 88, state: "ok", note: "Stock ready. Truck assign ho gaya." },
-        { id: "JS-1861", customer: "Sri Lanka Paper Co.", grade: "MG Poster 90", qty: "24 MT", loc: "Baddi", promise: "Guru AM", eta: "Shukra AM", conf: 41, state: "alert", note: "Production 6 MT short. Panchkula se 6 MT khinch sakte hain?" },
-        { id: "JS-1864", customer: "ITC Foods", grade: "Brown Tissue 22", qty: "5 MT", loc: "Mumbai", promise: "Shukra PM", eta: "Shukra 11 AM", conf: 91, state: "ok", note: "Trading stock. Load ke liye ready." }
-      ],
-      aiSummary: "Aaj 2 orders risk par hain. Sri Lanka export (JS-1861) sabse badi problem hai — confidence sirf 41%. Recommendation: aaj shaam Panchkula se 6 MT MG Poster 90 Baddi transfer karein. Isse confidence 41% se 86% ho jaayega.",
-      act: "AI recommendation apply karein"
-    },
-    docs: {
-      title: "Mill Test Certificate Generate Karein",
-      subtitle: "Order: JS-1852 · Emirates Trading · Soft Tissue 17 GSM · 8 MT",
-      gen: "MTC generate karein",
-      generating: "Production, QA aur batch data kheench raha hoon...",
-      steps: [
-        "QA lab records padh raha hoon (Batch SRG-TS-2406-118)",
-        "Production parameters padh raha hoon (PM2 run 2024-04-19)",
-        "Saudi SASO + customer spec ke against match kar raha hoon",
-        "MTC fields bhar raha hoon (EN + AR)",
-        "Signatures aur seals cross-check kar raha hoon",
-        "QC manager review ke liye ready"
-      ],
-      mtc: {
-        header: "MILL TEST CERTIFICATE",
-        cert: "MTC No: JS/MTC/2024/1852",
-        date: "Date: 19-Apr-2026",
-        customer: "Customer: Emirates Trading LLC, Dubai",
-        grade: "Grade: Soft Crepe Tissue, 17 GSM",
-        order: "Order Ref: JS-1852  |  Batch: SRG-TS-2406-118",
-        qty: "Quantity: 8,000 kg (8 MT)",
-        tests: [
-          { k: "Basis Weight (g/m²)", v: "17.2", spec: "17 ± 0.5", pass: true },
-          { k: "Moisture (%)", v: "6.4", spec: "5.0 – 7.0", pass: true },
-          { k: "Brightness (ISO)", v: "86.8", spec: "≥ 84", pass: true },
-          { k: "Tensile MD (N/m)", v: "148", spec: "≥ 135", pass: true },
-          { k: "Caliper (µm)", v: "163", spec: "155 – 175", pass: true },
-          { k: "Ash content (%)", v: "11.9", spec: "≤ 14", pass: true }
-        ],
-        footer: "Ye material customer specification ke hisaab se manufacture aur test kiya gaya hai aur sabhi requirements poori karta hai.\nInspected by: QC Manager, Jani Sales — Sarigam Plant"
-      },
-      postGen: "✓ MTC 12 seconds mein generate ho gaya. QC signature ke liye ready. English + Arabic versions available."
-    },
-    sourcing: {
-      title: "Waste Paper — 14-Din AI Forecast",
-      subtitle: "8 vendors · 3 grades · price + delay + consistency signals",
-      vendors: [
-        { name: "Shakti Waste Papers", grade: "OCC A", lotScore: 94, priceRisk: "low", delayRisk: "low", state: "ok", note: "Pichhle 6 mahine consistent. Agle week PM1 ke liye best option." },
-        { name: "Gupta Traders", grade: "OCC B", lotScore: 71, priceRisk: "rising", delayRisk: "med", state: "watch", note: "Pichhle 30 din mein 3 lots target fibre length se neeche. Price 6% WoW upar." },
-        { name: "Mumbai Recyclers Pvt Ltd", grade: "Mixed", lotScore: 82, priceRisk: "low", delayRisk: "low", state: "ok", note: "Stable vendor. Sarigam PM2 ke liye accha." },
-        { name: "Ganesh Paper Mart", grade: "OCC A", lotScore: 58, priceRisk: "rising", delayRisk: "high", state: "alert", note: "Shipment #4491 mein 4 din delay. Agle order par 9-din delay predicted." },
-        { name: "Ahmedabad Fibre", grade: "OCC B", lotScore: 87, priceRisk: "low", delayRisk: "low", state: "ok", note: "Agar Ganesh slip kare toh strong alternative." },
-        { name: "Surat Pulp Co.", grade: "Virgin Pulp", lotScore: 91, priceRisk: "low", delayRisk: "low", state: "ok", note: "Premium pricing stable. Tissue PM2 ke liye accha." }
-      ],
-      priceSeries: [
-        { d: "Apr 5", p: 18.4 }, { d: "Apr 7", p: 18.6 }, { d: "Apr 9", p: 18.5 },
-        { d: "Apr 11", p: 19.1 }, { d: "Apr 13", p: 19.4 }, { d: "Apr 15", p: 19.8 },
-        { d: "Apr 17", p: 20.2 }, { d: "Apr 19", p: 20.5 }
-      ],
-      aiBrief: "OCC A price 14 din mein 11% badha — trend chal raha hai. Teen signals batate hain ki April end tak 4–6% aur badhega. Recommendation: is week May requirement ka 60% Shakti Waste Papers se front-load karein. Ganesh Paper Mart ko agle 3 weeks avoid karein.",
-      applyAction: "Purchase recommendation banayein"
-    }
+  sales: {
+    eyebrow: "Commercial performance",
+    title: "Sales & revenue",
+    description:
+      "Track revenue, volume, product mix and regions from the same view.",
   },
-
-  gu: {
-    brand: "ARQ ONE AI LABS",
-    appName: "Jani AI Command Center",
-    appSub: "Paper, trading અને packaging માટે એક AI operating platform",
-    live: "Live",
-    savingsTicker: "આજે બચાવેલું value (simulation)",
-    tryLabel: "Modules ઉપયોગ કરો:",
-    reset: "Demo reset કરો",
-    modules: {
-      copilot: {
-        title: "PaperOps Copilot",
-        desc: "WhatsApp કે web પર કંઈ પણ પૂછો. જવાબ તમારા SOPs, specs, certificates માંથી — English, Hindi કે Gujarati માં.",
-        saving: "દરેક વ્યક્તિના 2+ કલાક રોજ બચે"
-      },
-      quality: {
-        title: "Reel Quality AI",
-        desc: "GSM, brightness, moisture અને process signals વાંચે છે. Quality drift run દરમિયાન પકડે — પછીથી નહીં.",
-        saving: "₹30–50 L / વર્ષ waste બચત"
-      },
-      dispatch: {
-        title: "Dispatch & ETA Engine",
-        desc: "બધી locations નો stock, QA release અને truck readiness એક જગ્યાએ. દરેક promise date પર confidence score.",
-        saving: "15–20% સારી dispatch reliability"
-      },
-      docs: {
-        title: "Certificate & Doc AI",
-        desc: "Mill test certificates, customer questionnaires અને compliance packs ઓટોમેટિક generate.",
-        saving: "60–70% ઝડપી documentation"
-      },
-      sourcing: {
-        title: "Sourcing Radar",
-        desc: "Waste paper price, vendor consistency અને lead times 7–21 દિવસ પહેલાં track કરે.",
-        saving: "₹25–60 L / વર્ષ margin બચાવે"
-      }
-    },
-    sop: {
-      intro: "Jani ના paper grades, quality કે SOPs વિશે કંઈ પણ પૂછો. તમારા documents માંથી જવાબ આપીશ.",
-      suggestions: [
-        "MG Kraft 80 નો GSM spec શું છે?",
-        "Tissue export orders માટે moisture limit?",
-        "Saudi Arabia order માટે export docs?",
-        "Virgin tissue માટે કયું MSDS?"
-      ],
-      answers: [
-        "📄  MG Kraft 80 specification:\n• Basis weight: 80 ± 3 GSM\n• Tensile (MD): ઓછામાં ઓછું 5.2 kN/m\n• Burst: ઓછામાં ઓછું 280 kPa\n• Moisture: 6–8%\nSource: QA-SPEC-MGK-R7.pdf, page 3",
-        "📄  Tissue export orders — moisture limit:\n• Soft Crepe Tissue: 5.5–7.0% (shipping પર max 7.5%)\n• Virgin Tissue: 5.0–6.5%\n7.5% થી વધુ હોય તો automatic hold.\nSource: EXPORT-QC-SOP-v4.pdf",
-        "📄  Saudi Arabia export pack માટે જોઈએ:\n• SASO Certificate of Conformity\n• MTC (Arabic + English)\n• Halal declaration (tissue માટે)\n• Bill of Lading + Packing List\n• Certificate of Origin (APEDA)\nગયું shipment template: Order #JS-EXP-2189",
-        "📄  Virgin Tissue MSDS:\nMSDS-VT-2024-R3.pdf:\n• Composition: 100% virgin bleached pulp\n• Hazardous classification નથી (GHS)\n• Storage: RH 50–65%, direct sunlight થી દૂર\n• Food-contact grade: FDA 21 CFR 176.170 compliant"
-      ]
-    },
-    quality: {
-      title: "Live Reel — PM2 Tissue Line, Sarigam",
-      grade: "Grade: Soft Crepe Tissue 17 GSM",
-      runtime: "Runtime: 2h 14m",
-      scan: "Reel analyze કરો",
-      scanning: "Sensors અને lab data વાંચી રહ્યો છું...",
-      resultOk: "✓ Reel spec ની અંદર છે",
-      resultWarn: "⚠ Quality drift detect થયું છે",
-      params: [
-        { name: "GSM (Basis Weight)", val: 17.3, unit: "g/m²", min: 16.5, max: 17.5, trend: "stable" },
-        { name: "Moisture", val: 7.8, unit: "%", min: 5.0, max: 7.0, trend: "rising", flag: true },
-        { name: "Brightness", val: 86.2, unit: "ISO", min: 84, max: 90, trend: "stable" },
-        { name: "Tensile (MD)", val: 142, unit: "N/m", min: 135, max: null, trend: "stable" },
-        { name: "Caliper", val: 165, unit: "µm", min: 155, max: 175, trend: "stable" },
-        { name: "Ash content", val: 12.8, unit: "%", min: null, max: 14, trend: "stable" }
-      ],
-      aiVerdict: "Moisture spec થી ઉપર જઈ રહ્યું છે (7.8% vs 7.0% max). Section 3 dryer નું steam pressure છેલ્લા 45 min માં 8% ઘટ્યું છે. Recommended action: section-3 dryer નું steam 4.2 bar કરો, નહીં તો પછીના 600m reel spec થી બહાર જશે.",
-      actions: ["Shift operator ને alert કરો", "QC ticket raise કરો", ">7.5% થાય તો run pause કરો"],
-      impact: "હમણાં intervene કરવાથી ~420 kg off-spec tissue બચશે = ₹42,000 નું waste avoid."
-    },
-    dispatch: {
-      title: "Open Orders — આગળના 72 કલાક",
-      subtitle: "Stock × QA release × truck readiness",
-      statusCol: "Status",
-      promise: "Promised",
-      etaCol: "AI ETA",
-      confidence: "Confidence",
-      orders: [
-        { id: "JS-1847", customer: "Hindustan Foods", grade: "MG Kraft 80", qty: "12 MT", loc: "Sarigam", promise: "આજે 6 PM", eta: "આજે 5:30 PM", conf: 94, state: "ok", note: "Truck gate પર છે. QA release થઈ ગયું." },
-        { id: "JS-1852", customer: "Emirates Trading (Dubai)", grade: "Soft Tissue 17", qty: "8 MT", loc: "Sarigam", promise: "કાલે AM", eta: "કાલે 2 PM", conf: 62, state: "risk", note: "3 reels પર QA hold — moisture. Export docs 80% ready." },
-        { id: "JS-1855", customer: "Godrej Consumer", grade: "Virgin Tissue 14", qty: "15 MT", loc: "Sarigam", promise: "કાલે PM", eta: "કાલે PM", conf: 88, state: "ok", note: "Stock ready. Truck assign થઈ ગયું." },
-        { id: "JS-1861", customer: "Sri Lanka Paper Co.", grade: "MG Poster 90", qty: "24 MT", loc: "Baddi", promise: "ગુરુ AM", eta: "શુક્ર AM", conf: 41, state: "alert", note: "Production 6 MT ઓછું. Panchkula થી 6 MT ખેંચી શકાય?" },
-        { id: "JS-1864", customer: "ITC Foods", grade: "Brown Tissue 22", qty: "5 MT", loc: "Mumbai", promise: "શુક્ર PM", eta: "શુક્ર 11 AM", conf: 91, state: "ok", note: "Trading stock. Load માટે ready." }
-      ],
-      aiSummary: "આજે 2 orders risk પર છે. Sri Lanka export (JS-1861) સૌથી મોટી ચિંતા છે — confidence માત્ર 41%. Recommendation: આજે સાંજે Panchkula થી 6 MT MG Poster 90 Baddi transfer કરો. આથી confidence 41% થી 86% થશે.",
-      act: "AI recommendation apply કરો"
-    },
-    docs: {
-      title: "Mill Test Certificate Generate કરો",
-      subtitle: "Order: JS-1852 · Emirates Trading · Soft Tissue 17 GSM · 8 MT",
-      gen: "MTC generate કરો",
-      generating: "Production, QA અને batch data ખેંચી રહ્યો છું...",
-      steps: [
-        "QA lab records વાંચી રહ્યો છું (Batch SRG-TS-2406-118)",
-        "Production parameters વાંચી રહ્યો છું (PM2 run 2024-04-19)",
-        "Saudi SASO + customer spec સામે match કરી રહ્યો છું",
-        "MTC fields ભરી રહ્યો છું (EN + AR)",
-        "Signatures અને seals cross-check કરી રહ્યો છું",
-        "QC manager review માટે ready"
-      ],
-      mtc: {
-        header: "MILL TEST CERTIFICATE",
-        cert: "MTC No: JS/MTC/2024/1852",
-        date: "Date: 19-Apr-2026",
-        customer: "Customer: Emirates Trading LLC, Dubai",
-        grade: "Grade: Soft Crepe Tissue, 17 GSM",
-        order: "Order Ref: JS-1852  |  Batch: SRG-TS-2406-118",
-        qty: "Quantity: 8,000 kg (8 MT)",
-        tests: [
-          { k: "Basis Weight (g/m²)", v: "17.2", spec: "17 ± 0.5", pass: true },
-          { k: "Moisture (%)", v: "6.4", spec: "5.0 – 7.0", pass: true },
-          { k: "Brightness (ISO)", v: "86.8", spec: "≥ 84", pass: true },
-          { k: "Tensile MD (N/m)", v: "148", spec: "≥ 135", pass: true },
-          { k: "Caliper (µm)", v: "163", spec: "155 – 175", pass: true },
-          { k: "Ash content (%)", v: "11.9", spec: "≤ 14", pass: true }
-        ],
-        footer: "આ material customer specification મુજબ manufacture અને test કરવામાં આવ્યું છે અને બધી requirements પૂરી કરે છે.\nInspected by: QC Manager, Jani Sales — Sarigam Plant"
-      },
-      postGen: "✓ MTC 12 seconds માં generate થઈ ગયું. QC signature માટે ready. English + Arabic versions available."
-    },
-    sourcing: {
-      title: "Waste Paper — 14-દિવસ AI Forecast",
-      subtitle: "8 vendors · 3 grades · price + delay + consistency signals",
-      vendors: [
-        { name: "Shakti Waste Papers", grade: "OCC A", lotScore: 94, priceRisk: "low", delayRisk: "low", state: "ok", note: "છેલ્લા 6 મહિના consistent. આવતા week PM1 માટે best option." },
-        { name: "Gupta Traders", grade: "OCC B", lotScore: 71, priceRisk: "rising", delayRisk: "med", state: "watch", note: "છેલ્લા 30 દિવસમાં 3 lots target fibre length થી નીચે. Price 6% WoW ઉપર." },
-        { name: "Mumbai Recyclers Pvt Ltd", grade: "Mixed", lotScore: 82, priceRisk: "low", delayRisk: "low", state: "ok", note: "Stable vendor. Sarigam PM2 માટે સારું." },
-        { name: "Ganesh Paper Mart", grade: "OCC A", lotScore: 58, priceRisk: "rising", delayRisk: "high", state: "alert", note: "Shipment #4491 માં 4 દિવસ delay. Next order પર 9-દિવસ delay predicted." },
-        { name: "Ahmedabad Fibre", grade: "OCC B", lotScore: 87, priceRisk: "low", delayRisk: "low", state: "ok", note: "જો Ganesh slip કરે તો strong alternative." },
-        { name: "Surat Pulp Co.", grade: "Virgin Pulp", lotScore: 91, priceRisk: "low", delayRisk: "low", state: "ok", note: "Premium pricing stable. Tissue PM2 માટે સારું." }
-      ],
-      priceSeries: [
-        { d: "Apr 5", p: 18.4 }, { d: "Apr 7", p: 18.6 }, { d: "Apr 9", p: 18.5 },
-        { d: "Apr 11", p: 19.1 }, { d: "Apr 13", p: 19.4 }, { d: "Apr 15", p: 19.8 },
-        { d: "Apr 17", p: 20.2 }, { d: "Apr 19", p: 20.5 }
-      ],
-      aiBrief: "OCC A price 14 દિવસમાં 11% વધ્યો — trend ચાલુ છે. ત્રણ signals બતાવે છે કે April end સુધીમાં 4–6% વધુ વધશે. Recommendation: આ week May requirement નો 60% Shakti Waste Papers થી front-load કરો. Ganesh Paper Mart ને આવતા 3 weeks avoid કરો.",
-      applyAction: "Purchase recommendation બનાવો"
-    }
-  }
+  marketing: {
+    eyebrow: "Customer engagement",
+    title: "Marketing & email",
+    description:
+      "See which campaigns are opened, clicked and converted into enquiries.",
+  },
+  operations: {
+    eyebrow: "Plant and dispatch",
+    title: "Operations",
+    description:
+      "Monitor production, quality, order readiness and delivery risk.",
+  },
+  customers: {
+    eyebrow: "Accounts",
+    title: "Customers & collections",
+    description:
+      "Understand customer health, outstanding amounts and follow-up priorities.",
+  },
+  sustainability: {
+    eyebrow: "Responsible growth",
+    title: "Sustainability",
+    description:
+      "Bring recycled fibre, resource use and environmental indicators into one report.",
+  },
 };
 
-// ─── MODULE METADATA ──────────────────────────────────────────
-const MODULE_KEYS = ["copilot", "quality", "dispatch", "docs", "sourcing"];
-const MODULE_ICONS = {
-  copilot: "💬",
-  quality: "🛡️",
-  dispatch: "🚚",
-  docs: "📄",
-  sourcing: "🔍"
-};
-
-// ═══════════════════════════════════════════════════════════════
-// MODULE 1: PAPEROPS COPILOT
-// ═══════════════════════════════════════════════════════════════
-function CopilotModule({ t }) {
-  const [msgs, setMsgs] = useState([]);
-  const [typing, setTyping] = useState(false);
-  const ref = useRef(null);
-
-  useEffect(() => {
-    if (ref.current) ref.current.scrollTop = ref.current.scrollHeight;
-  }, [msgs, typing]);
-
-  const ask = (i) => {
-    if (typing) return;
-    setMsgs((p) => [...p, { role: "user", text: t.sop.suggestions[i] }]);
-    setTyping(true);
-    setTimeout(() => {
-      setMsgs((p) => [...p, { role: "ai", text: t.sop.answers[i] }]);
-      setTyping(false);
-    }, 1200 + Math.random() * 800);
+function Icon({ name }) {
+  const paths = {
+    overview: (
+      <>
+        <rect x="3" y="3" width="7" height="7" rx="1" />
+        <rect x="14" y="3" width="7" height="7" rx="1" />
+        <rect x="3" y="14" width="7" height="7" rx="1" />
+        <rect x="14" y="14" width="7" height="7" rx="1" />
+      </>
+    ),
+    sales: (
+      <>
+        <path d="M4 19V9" />
+        <path d="M10 19V5" />
+        <path d="M16 19v-7" />
+        <path d="M22 19H2" />
+      </>
+    ),
+    marketing: (
+      <>
+        <rect x="3" y="5" width="18" height="14" rx="2" />
+        <path d="m3 7 9 6 9-6" />
+      </>
+    ),
+    operations: (
+      <>
+        <path d="M4 20V9l5 3V7l5 3V4h6v16Z" />
+        <path d="M8 20v-3h3v3M15 14h2" />
+      </>
+    ),
+    customers: (
+      <>
+        <circle cx="8" cy="8" r="3" />
+        <circle cx="17" cy="9" r="2.5" />
+        <path d="M2.5 20c.4-4 2.2-6 5.5-6s5.1 2 5.5 6M14 15c3.8-.5 6 1.2 6.5 5" />
+      </>
+    ),
+    sustainability: (
+      <>
+        <path d="M19 3C11 4 5 8 5 14c0 4 3 7 7 7 6 0 8-7 7-18Z" />
+        <path d="M5 20c3-5 7-8 12-11" />
+      </>
+    ),
+    assistant: (
+      <>
+        <path d="M5 4h14a2 2 0 0 1 2 2v10a2 2 0 0 1-2 2H9l-5 3v-5a2 2 0 0 1-1-2V6a2 2 0 0 1 2-2Z" />
+        <path d="M8 9h8M8 13h5" />
+      </>
+    ),
+    blueprint: (
+      <>
+        <path d="M4 5h16v14H4Z" />
+        <path d="M8 9h8M8 13h5" />
+      </>
+    ),
+    contact: (
+      <>
+        <path d="M5 4h14a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V6a2 2 0 0 1 2-2Z" />
+        <path d="m4 7 8 6 8-6" />
+      </>
+    ),
+    chevron: <path d="m9 18 6-6-6-6" />,
+    download: (
+      <>
+        <path d="M12 3v12" />
+        <path d="m7 10 5 5 5-5" />
+        <path d="M4 21h16" />
+      </>
+    ),
+    menu: (
+      <>
+        <path d="M4 7h16M4 12h16M4 17h16" />
+      </>
+    ),
   };
-
-  const reset = () => { setMsgs([]); setTyping(false); };
-
   return (
-    <div style={{ background: C.white, borderRadius: 14, border: `1px solid ${C.line}`, overflow: "hidden" }}>
-      {/* Chat area */}
-      <div ref={ref} style={{ minHeight: 320, maxHeight: 460, overflowY: "auto", padding: 20, background: "#FBFCFA" }}>
-        {msgs.length === 0 && (
-          <div style={{ textAlign: "center", padding: "40px 20px", color: C.muted, fontSize: 14, fontStyle: "italic" }}>
-            👆 {t.sop.intro}
-          </div>
-        )}
-        {msgs.map((m, i) => (
-          <div key={i} style={{
-            display: "flex",
-            justifyContent: m.role === "user" ? "flex-end" : "flex-start",
-            marginBottom: 12,
-            animation: "slideUp 0.3s ease"
-          }}>
-            <div style={{
-              maxWidth: "82%",
-              padding: "12px 16px",
-              borderRadius: 14,
-              fontSize: 14,
-              lineHeight: 1.65,
-              whiteSpace: "pre-wrap",
-              ...(m.role === "user"
-                ? { background: C.forest, color: "#fff", borderBottomRightRadius: 4 }
-                : { background: C.cream, color: C.charcoal, border: `1px solid ${C.amberBd}`, borderBottomLeftRadius: 4 })
-            }}>
-              {m.text}
-            </div>
-          </div>
-        ))}
-        {typing && (
-          <div style={{ display: "flex", gap: 4, padding: "8px 14px", animation: "slideUp 0.3s ease" }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: C.kraft, animation: "pulse 1.2s infinite" }} />
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: C.kraft, animation: "pulse 1.2s infinite 0.2s" }} />
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: C.kraft, animation: "pulse 1.2s infinite 0.4s" }} />
-          </div>
-        )}
-      </div>
-
-      {/* Suggestion chips */}
-      <div style={{ padding: "14px 20px", borderTop: `1px solid ${C.line}`, background: C.white, display: "flex", flexWrap: "wrap", gap: 8 }}>
-        {t.sop.suggestions.map((s, i) => (
-          <button key={i} onClick={() => ask(i)} disabled={typing} style={{
-            padding: "8px 14px", fontSize: 12.5, fontWeight: 500,
-            background: C.white, color: C.forest,
-            border: `1px solid ${C.forest}`, borderRadius: 20,
-            cursor: typing ? "not-allowed" : "pointer", opacity: typing ? 0.5 : 1,
-            transition: "all 0.2s"
-          }}
-          onMouseEnter={(e) => !typing && (e.currentTarget.style.background = C.forest, e.currentTarget.style.color = "#fff")}
-          onMouseLeave={(e) => (e.currentTarget.style.background = C.white, e.currentTarget.style.color = C.forest)}>
-            {s}
-          </button>
-        ))}
-        {msgs.length > 0 && (
-          <button onClick={reset} style={{
-            padding: "8px 14px", fontSize: 12, color: C.muted,
-            background: "transparent", border: `1px solid ${C.line}`, borderRadius: 20, cursor: "pointer"
-          }}>
-            ↺
-          </button>
-        )}
-      </div>
-    </div>
+    <svg
+      className="icon"
+      viewBox="0 0 24 24"
+      aria-hidden="true"
+      fill="none"
+      stroke="currentColor"
+      strokeWidth="1.8"
+      strokeLinecap="round"
+      strokeLinejoin="round"
+    >
+      {paths[name]}
+    </svg>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// MODULE 2: REEL QUALITY AI
-// ═══════════════════════════════════════════════════════════════
-function QualityModule({ t }) {
-  const [phase, setPhase] = useState("idle");
-  const [scanLine, setScanLine] = useState(0);
-
-  const startScan = () => {
-    setPhase("scanning"); setScanLine(0);
-    let line = 0;
-    const iv = setInterval(() => {
-      line += 3;
-      setScanLine(line);
-      if (line >= 100) { clearInterval(iv); setTimeout(() => setPhase("done"), 300); }
-    }, 50);
-  };
-
-  const reset = () => { setPhase("idle"); setScanLine(0); };
-
-  const check = (p) => {
-    if (p.min !== null && p.val < p.min) return false;
-    if (p.max !== null && p.val > p.max) return false;
-    return true;
-  };
-
+function Sidebar({ active, setActive, open, setOpen }) {
+  const groups = [...new Set(NAV.map((item) => item.group))];
   return (
-    <div style={{ background: C.white, borderRadius: 14, border: `1px solid ${C.line}`, overflow: "hidden" }}>
-      {/* Header */}
-      <div style={{ padding: "16px 20px", background: C.forestDk, color: "#fff", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-        <div>
-          <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.5, color: C.kraftL, textTransform: "uppercase" }}>{t.quality.title}</div>
-          <div style={{ fontSize: 12.5, marginTop: 4, opacity: 0.85 }}>{t.quality.grade}  ·  {t.quality.runtime}</div>
-        </div>
-        <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-          <span style={{ width: 8, height: 8, borderRadius: 4, background: "#10B981", animation: "pulse 1.5s infinite" }} />
-          <span style={{ fontSize: 11, color: "#A7F3D0", fontWeight: 600 }}>RUNNING</span>
-        </div>
+    <aside className={`sidebar ${open ? "open" : ""}`}>
+      <div className="brand-lockup">
+        <div className="powered-by">Insights platform by</div>
+        <img
+          className="arq-logo"
+          src="/assets/arq-one-logo.png"
+          alt="ARQ One AI Labs"
+        />
       </div>
-
-      {phase === "idle" && (
-        <div style={{ padding: "40px 20px", textAlign: "center" }}>
-          <div style={{ fontSize: 54, marginBottom: 14 }}>📜</div>
-          <div style={{ fontSize: 14, color: C.muted, marginBottom: 20, maxWidth: 420, margin: "0 auto 20px" }}>
-            Tap to read live sensor values, lab data, and run parameters for this reel.
-          </div>
-          <button onClick={startScan} style={{
-            padding: "12px 28px", fontSize: 14, fontWeight: 600,
-            background: C.forest, color: "#fff",
-            border: "none", borderRadius: 10, cursor: "pointer"
-          }}>
-            {t.quality.scan} →
-          </button>
-        </div>
-      )}
-
-      {phase === "scanning" && (
-        <div style={{ padding: "40px 20px", textAlign: "center" }}>
-          <div style={{ fontSize: 13, color: C.muted, marginBottom: 12 }}>{t.quality.scanning}</div>
-          <div style={{ maxWidth: 420, margin: "0 auto", height: 8, background: C.lineSoft, borderRadius: 4, overflow: "hidden" }}>
-            <div style={{ width: `${scanLine}%`, height: "100%", background: C.kraft, transition: "width 0.1s" }} />
-          </div>
-          <div style={{ fontSize: 11, color: C.muted, marginTop: 8 }}>{Math.floor(scanLine)}%</div>
-        </div>
-      )}
-
-      {phase === "done" && (
-        <div style={{ padding: 20, animation: "slideUp 0.4s ease" }}>
-          {/* AI verdict banner */}
-          <div style={{ padding: "14px 16px", background: C.amberBg, border: `1px solid ${C.amberBd}`, borderRadius: 10, marginBottom: 16, borderLeft: `4px solid ${C.amber}` }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.amber, marginBottom: 6, letterSpacing: 0.5 }}>{t.quality.resultWarn}</div>
-            <div style={{ fontSize: 13.5, color: C.charcoal, lineHeight: 1.6 }}>{t.quality.aiVerdict}</div>
-            <div style={{ marginTop: 10, display: "flex", gap: 8, flexWrap: "wrap" }}>
-              {t.quality.actions.map((a, i) => (
-                <button key={i} style={{
-                  padding: "6px 12px", fontSize: 11.5, fontWeight: 600,
-                  background: "#fff", color: C.amber,
-                  border: `1px solid ${C.amberBd}`, borderRadius: 6, cursor: "pointer"
-                }}>{a}</button>
-              ))}
-            </div>
-          </div>
-
-          {/* Parameter grid */}
-          <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(200px, 1fr))", gap: 10, marginBottom: 16 }}>
-            {t.quality.params.map((p, i) => {
-              const ok = check(p);
-              return (
-                <div key={i} style={{
-                  padding: "12px 14px", background: ok ? C.greenBg : C.redBg,
-                  borderRadius: 8, border: `1px solid ${ok ? C.greenBd : C.redBd}`,
-                  borderLeft: `3px solid ${ok ? C.green : C.red}`
-                }}>
-                  <div style={{ fontSize: 11, color: C.muted, fontWeight: 600, marginBottom: 3 }}>{p.name}</div>
-                  <div style={{ display: "flex", alignItems: "baseline", gap: 4 }}>
-                    <span style={{ fontSize: 20, fontWeight: 700, color: ok ? C.green : C.red }}>{p.val}</span>
-                    <span style={{ fontSize: 11, color: C.muted }}>{p.unit}</span>
-                  </div>
-                  <div style={{ fontSize: 10, color: C.muted, marginTop: 3 }}>
-                    Spec: {p.min ?? "—"} to {p.max ?? "—"} · {p.trend}
-                  </div>
-                </div>
-              );
-            })}
-          </div>
-
-          {/* Impact */}
-          <div style={{ padding: "12px 14px", background: C.greenBg, borderRadius: 8, border: `1px solid ${C.greenBd}`, marginBottom: 14 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.green, marginBottom: 4 }}>💰  AI IMPACT</div>
-            <div style={{ fontSize: 13, color: C.charcoal, lineHeight: 1.55 }}>{t.quality.impact}</div>
-          </div>
-
-          <button onClick={reset} style={{
-            padding: "8px 16px", fontSize: 12, color: C.muted,
-            background: "transparent", border: `1px solid ${C.line}`, borderRadius: 8, cursor: "pointer"
-          }}>
-            ↺ {t.reset}
-          </button>
-        </div>
-      )}
-    </div>
-  );
-}
-
-// ═══════════════════════════════════════════════════════════════
-// MODULE 3: DISPATCH & ETA ENGINE
-// ═══════════════════════════════════════════════════════════════
-function DispatchModule({ t }) {
-  const [applied, setApplied] = useState(false);
-  const [orders, setOrders] = useState(t.dispatch.orders);
-
-  // Sync when language changes
-  useEffect(() => {
-    setOrders(t.dispatch.orders);
-    setApplied(false);
-  }, [t]);
-
-  const stateStyle = (s) => ({
-    ok: { bg: C.greenBg, bd: C.greenBd, dot: C.green, label: "ON TRACK" },
-    risk: { bg: C.amberBg, bd: C.amberBd, dot: C.amber, label: "AT RISK" },
-    alert: { bg: C.redBg, bd: C.redBd, dot: C.red, label: "CRITICAL" }
-  }[s]);
-
-  const confBar = (n) => n >= 80 ? C.green : n >= 60 ? C.amber : C.red;
-
-  const applyFix = () => {
-    setOrders((prev) =>
-      prev.map((o) => o.id === "JS-1861"
-        ? { ...o, conf: 86, state: "ok", note: "6 MT transferred from Panchkula. On track." }
-        : o
-      )
-    );
-    setApplied(true);
-  };
-
-  return (
-    <div style={{ background: C.white, borderRadius: 14, border: `1px solid ${C.line}`, overflow: "hidden" }}>
-      {/* Header */}
-      <div style={{ padding: "16px 20px", background: C.forestDk, color: "#fff" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.5, color: C.kraftL, textTransform: "uppercase" }}>{t.dispatch.title}</div>
-        <div style={{ fontSize: 12.5, marginTop: 4, opacity: 0.85 }}>{t.dispatch.subtitle}</div>
-      </div>
-
-      {/* AI summary */}
-      <div style={{ padding: 16, background: applied ? C.greenBg : C.amberBg, borderBottom: `1px solid ${applied ? C.greenBd : C.amberBd}` }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-          <div style={{ fontSize: 22, lineHeight: 1 }}>{applied ? "✅" : "⚡"}</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: applied ? C.green : C.amber, marginBottom: 4, letterSpacing: 0.5 }}>AI BRIEF</div>
-            <div style={{ fontSize: 13.5, color: C.charcoal, lineHeight: 1.6 }}>
-              {applied ? "Recommendation applied. Sri Lanka order back on track. Confidence lifted to 86%." : t.dispatch.aiSummary}
-            </div>
-            {!applied && (
-              <button onClick={applyFix} style={{
-                marginTop: 10, padding: "7px 14px", fontSize: 12, fontWeight: 600,
-                background: C.forest, color: "#fff", border: "none", borderRadius: 6, cursor: "pointer"
-              }}>
-                {t.dispatch.act} →
+      <nav aria-label="Main navigation">
+        {groups.map((group) => (
+          <div className="nav-group" key={group}>
+            <div className="nav-heading">{group}</div>
+            {NAV.filter((item) => item.group === group).map((item) => (
+              <button
+                key={item.id}
+                className={`nav-item ${active === item.id ? "active" : ""}`}
+                onClick={() => {
+                  setActive(item.id);
+                  setOpen(false);
+                }}
+              >
+                <Icon name={item.id} />
+                <span>{item.label}</span>
               </button>
-            )}
+            ))}
           </div>
+        ))}
+      </nav>
+      <div className="sidebar-note">
+        <span className="demo-dot" />
+        <div>
+          <strong>Prototype mode</strong>
+          <small>Illustrative data only</small>
         </div>
       </div>
+    </aside>
+  );
+}
 
-      {/* Orders table */}
-      <div style={{ padding: 12, overflowX: "auto" }}>
-        <div style={{ minWidth: 760 }}>
-          {/* Header row */}
-          <div style={{ display: "grid", gridTemplateColumns: "90px 1.8fr 1.4fr 0.7fr 1fr 1fr 0.9fr", gap: 10, padding: "8px 12px", fontSize: 10.5, fontWeight: 700, color: C.muted, letterSpacing: 0.8, textTransform: "uppercase" }}>
-            <div>Order</div><div>Customer</div><div>Grade / Qty</div><div>Loc</div><div>{t.dispatch.promise}</div><div>{t.dispatch.etaCol}</div><div>{t.dispatch.confidence}</div>
-          </div>
-          {orders.map((o, i) => {
-            const st = stateStyle(o.state);
-            return (
-              <div key={o.id} style={{
-                display: "grid", gridTemplateColumns: "90px 1.8fr 1.4fr 0.7fr 1fr 1fr 0.9fr",
-                gap: 10, padding: "12px", fontSize: 12.5,
-                background: i % 2 === 0 ? "#fff" : "#FAFBFA",
-                borderLeft: `3px solid ${st.dot}`,
-                borderBottom: `1px solid ${C.lineSoft}`,
-                alignItems: "center",
-                animation: "slideUp 0.3s ease"
-              }}>
-                <div style={{ fontWeight: 700, color: C.forest, fontSize: 12 }}>{o.id}</div>
-                <div>
-                  <div style={{ fontWeight: 600, color: C.charcoal }}>{o.customer}</div>
-                  <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{o.note}</div>
-                </div>
-                <div>
-                  <div style={{ color: C.charcoal, fontSize: 12 }}>{o.grade}</div>
-                  <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{o.qty}</div>
-                </div>
-                <div style={{ fontSize: 11, color: C.muted, fontWeight: 600 }}>{o.loc}</div>
-                <div style={{ color: C.charcoal }}>{o.promise}</div>
-                <div style={{ color: C.charcoal, fontWeight: 600 }}>{o.eta}</div>
-                <div>
-                  <div style={{ display: "flex", alignItems: "center", gap: 6 }}>
-                    <div style={{ flex: 1, height: 6, background: C.lineSoft, borderRadius: 3, overflow: "hidden" }}>
-                      <div style={{ width: `${o.conf}%`, height: "100%", background: confBar(o.conf), transition: "width 0.6s" }} />
-                    </div>
-                    <span style={{ fontSize: 11, fontWeight: 700, color: confBar(o.conf), minWidth: 28 }}>{o.conf}%</span>
-                  </div>
-                </div>
-              </div>
-            );
-          })}
+function Topbar({ active, period, setPeriod, plant, setPlant, setMenuOpen }) {
+  const current = NAV.find((item) => item.id === active)?.label;
+  return (
+    <header className="topbar">
+      <button
+        className="mobile-menu"
+        onClick={() => setMenuOpen(true)}
+        aria-label="Open menu"
+      >
+        <Icon name="menu" />
+      </button>
+      <div className="crumb">
+        <span>ARQ Insight</span>
+        <Icon name="chevron" />
+        <strong>{current}</strong>
+      </div>
+      <div className="topbar-actions">
+        <label>
+          <span>Location</span>
+          <select value={plant} onChange={(e) => setPlant(e.target.value)}>
+            <option>All locations</option>
+            <option>Plant A</option>
+            <option>Plant B</option>
+            <option>Warehouse North</option>
+            <option>Warehouse South</option>
+          </select>
+        </label>
+        <label>
+          <span>Period</span>
+          <select value={period} onChange={(e) => setPeriod(e.target.value)}>
+            <option>Last 30 days</option>
+            <option>This quarter</option>
+            <option>Year to date</option>
+          </select>
+        </label>
+        <div className="avatar" title="Demo owner profile">
+          AP
         </div>
       </div>
+    </header>
+  );
+}
+
+function ReportIntro({ report, onExport }) {
+  return (
+    <div className="report-intro">
+      <div>
+        <div className="eyebrow">{report.eyebrow}</div>
+        <h1>{report.title}</h1>
+        <p>{report.description}</p>
+      </div>
+      <button className="secondary-button" onClick={onExport}>
+        <Icon name="download" />
+        Export report
+      </button>
     </div>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// MODULE 4: CERTIFICATE & DOC AI
-// ═══════════════════════════════════════════════════════════════
-function DocsModule({ t }) {
-  const [phase, setPhase] = useState("idle");
-  const [step, setStep] = useState(0);
-
-  const start = () => {
-    setPhase("generating"); setStep(0);
-    let i = 0;
-    const iv = setInterval(() => {
-      i += 1;
-      setStep(i);
-      if (i >= t.docs.steps.length) {
-        clearInterval(iv);
-        setTimeout(() => setPhase("done"), 400);
-      }
-    }, 700);
-  };
-
-  const reset = () => { setPhase("idle"); setStep(0); };
-
+function Sparkline({ values, color = "#0c4b83" }) {
+  const min = Math.min(...values),
+    max = Math.max(...values);
+  const points = values
+    .map(
+      (value, index) =>
+        `${3 + (index / (values.length - 1)) * 94},${30 - ((value - min) / Math.max(max - min, 1)) * 25}`,
+    )
+    .join(" ");
   return (
-    <div style={{ background: C.white, borderRadius: 14, border: `1px solid ${C.line}`, overflow: "hidden" }}>
-      {/* Header */}
-      <div style={{ padding: "16px 20px", background: C.forestDk, color: "#fff" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.5, color: C.kraftL, textTransform: "uppercase" }}>{t.docs.title}</div>
-        <div style={{ fontSize: 12.5, marginTop: 4, opacity: 0.85 }}>{t.docs.subtitle}</div>
+    <svg
+      className="sparkline"
+      viewBox="0 0 100 34"
+      preserveAspectRatio="none"
+      aria-hidden="true"
+    >
+      <polyline
+        points={points}
+        fill="none"
+        stroke={color}
+        strokeWidth="2.4"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
+
+function KpiCard({ label, value, change, note, trend, tone = "blue" }) {
+  return (
+    <article className="kpi-card">
+      <div className="kpi-label">{label}</div>
+      <div className="kpi-row">
+        <strong>{value}</strong>
+        {change && <span className={`change ${tone}`}>{change}</span>}
       </div>
-
-      {phase === "idle" && (
-        <div style={{ padding: "40px 20px", textAlign: "center" }}>
-          <div style={{ fontSize: 54, marginBottom: 14 }}>📄</div>
-          <div style={{ fontSize: 14, color: C.muted, marginBottom: 20, maxWidth: 460, margin: "0 auto 20px" }}>
-            AI will pull production, QA, and batch data — then generate a ready-to-sign MTC.
-          </div>
-          <button onClick={start} style={{
-            padding: "12px 28px", fontSize: 14, fontWeight: 600,
-            background: C.forest, color: "#fff", border: "none", borderRadius: 10, cursor: "pointer"
-          }}>
-            {t.docs.gen} →
-          </button>
-        </div>
+      {trend && (
+        <Sparkline
+          values={trend}
+          color={
+            tone === "green"
+              ? "#168a62"
+              : tone === "orange"
+                ? "#d96b2b"
+                : "#0c4b83"
+          }
+        />
       )}
+      <small>{note}</small>
+    </article>
+  );
+}
+function Panel({ title, subtitle, action, children, className = "" }) {
+  return (
+    <section className={`panel ${className}`}>
+      <div className="panel-head">
+        <div>
+          <h2>{title}</h2>
+          {subtitle && <p>{subtitle}</p>}
+        </div>
+        {action}
+      </div>
+      {children}
+    </section>
+  );
+}
+function Status({ tone, children }) {
+  return (
+    <span className={`status ${tone}`}>
+      <i />
+      {children}
+    </span>
+  );
+}
 
-      {phase === "generating" && (
-        <div style={{ padding: "30px 24px" }}>
-          <div style={{ fontSize: 13, color: C.muted, marginBottom: 18, textAlign: "center" }}>{t.docs.generating}</div>
-          <div style={{ maxWidth: 500, margin: "0 auto" }}>
-            {t.docs.steps.map((s, i) => (
-              <div key={i} style={{
-                display: "flex", alignItems: "center", gap: 12, padding: "10px 0",
-                opacity: i < step ? 1 : i === step ? 0.8 : 0.3,
-                transition: "opacity 0.3s"
-              }}>
-                <div style={{
-                  width: 22, height: 22, borderRadius: 11,
-                  background: i < step ? C.green : i === step ? C.kraft : C.lineSoft,
-                  color: "#fff", display: "flex", alignItems: "center", justifyContent: "center",
-                  fontSize: 12, fontWeight: 700,
-                  animation: i === step ? "pulse 1.2s infinite" : "none"
-                }}>{i < step ? "✓" : i + 1}</div>
-                <div style={{ fontSize: 13, color: C.charcoal }}>{s}</div>
+function BarChart({ values, labels, unit = "", accent = false }) {
+  const max = Math.max(...values);
+  return (
+    <div
+      className="bar-chart"
+      role="img"
+      aria-label={`Chart: ${labels.map((label, i) => `${label} ${values[i]}${unit}`).join(", ")}`}
+    >
+      {values.map((value, index) => (
+        <div className="bar-column" key={labels[index]}>
+          <div className="bar-value">
+            {value}
+            {unit}
+          </div>
+          <div className="bar-track">
+            <div
+              className={`bar ${accent && index === values.length - 1 ? "accent" : ""}`}
+              style={{ height: `${Math.max(12, (value / max) * 100)}%` }}
+            />
+          </div>
+          <div className="bar-label">{labels[index]}</div>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function Donut({ value, label, sublabel, color = "#0c4b83" }) {
+  return (
+    <div className="donut-wrap">
+      <div
+        className="donut"
+        style={{
+          background: `conic-gradient(${color} ${value * 3.6}deg, #edf1f4 0)`,
+        }}
+      >
+        <div>
+          <strong>{value}%</strong>
+          <small>{label}</small>
+        </div>
+      </div>
+      {sublabel && <p>{sublabel}</p>}
+    </div>
+  );
+}
+
+function Overview({ setActive, onExport }) {
+  const attention = [
+    {
+      tone: "red",
+      label: "Dispatch risk",
+      title: "2 export orders may miss their promise date",
+      detail: "One QA hold and one production shortage need decisions today.",
+      action: "Review operations",
+      target: "operations",
+    },
+    {
+      tone: "amber",
+      label: "Collections",
+      title: "₹18.4L crosses 45 days this week",
+      detail: "Seven accounts need owner-approved follow-up.",
+      action: "Review accounts",
+      target: "customers",
+    },
+    {
+      tone: "blue",
+      label: "Campaign",
+      title: "Tissue enquiry campaign is outperforming",
+      detail: "Reply rate is 2.1× the recent campaign average.",
+      action: "See email report",
+      target: "marketing",
+    },
+  ];
+  return (
+    <>
+      <ReportIntro report={reports.overview} onExport={onExport} />
+      <div className="demo-banner">
+        <strong>Demonstration environment</strong>
+        <span>
+          Every figure on this screen is sample data. No client systems or
+          live information are connected.
+        </span>
+      </div>
+      <div className="kpi-grid four">
+        <KpiCard
+          label="Net sales"
+          value="₹3.84 Cr"
+          change="+8.4%"
+          note="vs previous 30 days"
+          trend={[38, 42, 41, 49, 47, 55, 61]}
+          tone="green"
+        />
+        <KpiCard
+          label="Gross margin"
+          value="18.6%"
+          change="+1.2 pts"
+          note="illustrative blended margin"
+          trend={[14, 15, 15, 16, 17, 18, 18.6]}
+        />
+        <KpiCard
+          label="Dispatched volume"
+          value="2,940 MT"
+          change="+6.1%"
+          note="manufacturing and trading"
+          trend={[29, 34, 31, 38, 42, 40, 46]}
+        />
+        <KpiCard
+          label="On-time delivery"
+          value="92%"
+          change="Target 95%"
+          note="38 of 41 orders on time"
+          trend={[88, 91, 90, 93, 95, 91, 92]}
+          tone="orange"
+        />
+      </div>
+      <div className="dashboard-grid wide-left">
+        <Panel
+          title="What needs your attention"
+          subtitle="Prioritised across the business"
+        >
+          <div className="attention-list">
+            {attention.map((item) => (
+              <div className="attention-item" key={item.title}>
+                <div className={`attention-mark ${item.tone}`} />
+                <div className="attention-copy">
+                  <Status tone={item.tone}>{item.label}</Status>
+                  <h3>{item.title}</h3>
+                  <p>{item.detail}</p>
+                </div>
+                <button onClick={() => setActive(item.target)}>
+                  {item.action}
+                  <Icon name="chevron" />
+                </button>
               </div>
             ))}
           </div>
-        </div>
-      )}
-
-      {phase === "done" && (
-        <div style={{ padding: 20, animation: "slideUp 0.4s ease" }}>
-          {/* Success banner */}
-          <div style={{ padding: "10px 14px", background: C.greenBg, border: `1px solid ${C.greenBd}`, borderRadius: 8, marginBottom: 16, fontSize: 13, color: C.green, fontWeight: 600 }}>
-            {t.docs.postGen}
-          </div>
-
-          {/* MTC document */}
-          <div style={{
-            background: "#fff", padding: 24,
-            border: `2px solid ${C.forest}`, borderRadius: 6,
-            fontFamily: "'Georgia', serif"
-          }}>
-            <div style={{ textAlign: "center", borderBottom: `2px solid ${C.forest}`, paddingBottom: 10, marginBottom: 14 }}>
-              <div style={{ fontSize: 11, letterSpacing: 3, color: C.kraft, fontWeight: 700 }}>JANI SALES PVT. LTD.</div>
-              <div style={{ fontSize: 20, fontWeight: 700, color: C.forest, margin: "6px 0", letterSpacing: 1 }}>{t.docs.mtc.header}</div>
-              <div style={{ fontSize: 10, color: C.muted }}>Sarigam · Mumbai · Baddi · Panchkula</div>
+        </Panel>
+        <Panel
+          title="Today at a glance"
+          subtitle="Illustrative operating position"
+        >
+          <div className="mini-metrics">
+            <div>
+              <strong>41</strong>
+              <span>Open orders</span>
             </div>
-
-            <div style={{ display: "grid", gridTemplateColumns: "1fr 1fr", gap: 8, fontSize: 12, color: C.charcoal, marginBottom: 16 }}>
-              <div><b>{t.docs.mtc.cert}</b></div>
-              <div style={{ textAlign: "right" }}><b>{t.docs.mtc.date}</b></div>
-              <div>{t.docs.mtc.customer}</div>
-              <div style={{ textAlign: "right" }}>{t.docs.mtc.qty}</div>
-              <div style={{ gridColumn: "1/-1" }}>{t.docs.mtc.grade}</div>
-              <div style={{ gridColumn: "1/-1" }}>{t.docs.mtc.order}</div>
+            <div>
+              <strong>8</strong>
+              <span>Dispatches today</span>
             </div>
-
-            {/* Test results table */}
-            <table style={{ width: "100%", borderCollapse: "collapse", fontSize: 12, fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
-              <thead>
-                <tr style={{ background: C.cream }}>
-                  <th style={{ padding: "8px 10px", textAlign: "left", border: `1px solid ${C.kraftL}`, fontSize: 11, color: C.forest }}>Property</th>
-                  <th style={{ padding: "8px 10px", textAlign: "center", border: `1px solid ${C.kraftL}`, fontSize: 11, color: C.forest }}>Result</th>
-                  <th style={{ padding: "8px 10px", textAlign: "center", border: `1px solid ${C.kraftL}`, fontSize: 11, color: C.forest }}>Spec</th>
-                  <th style={{ padding: "8px 10px", textAlign: "center", border: `1px solid ${C.kraftL}`, fontSize: 11, color: C.forest }}>Pass</th>
-                </tr>
-              </thead>
-              <tbody>
-                {t.docs.mtc.tests.map((tr, i) => (
-                  <tr key={i}>
-                    <td style={{ padding: "7px 10px", border: `1px solid ${C.line}`, color: C.charcoal }}>{tr.k}</td>
-                    <td style={{ padding: "7px 10px", border: `1px solid ${C.line}`, textAlign: "center", fontWeight: 600, color: C.forest }}>{tr.v}</td>
-                    <td style={{ padding: "7px 10px", border: `1px solid ${C.line}`, textAlign: "center", color: C.muted }}>{tr.spec}</td>
-                    <td style={{ padding: "7px 10px", border: `1px solid ${C.line}`, textAlign: "center", color: tr.pass ? C.green : C.red, fontWeight: 700 }}>{tr.pass ? "✓" : "✗"}</td>
-                  </tr>
-                ))}
-              </tbody>
-            </table>
-
-            <div style={{ marginTop: 16, padding: "10px 0", borderTop: `1px solid ${C.line}`, fontSize: 11.5, color: C.muted, lineHeight: 1.65, whiteSpace: "pre-line", fontFamily: "'Segoe UI', system-ui, sans-serif" }}>
-              {t.docs.mtc.footer}
+            <div>
+              <strong>3</strong>
+              <span>Quality holds</span>
+            </div>
+            <div>
+              <strong>₹64.2L</strong>
+              <span>Total outstanding</span>
             </div>
           </div>
-
-          <div style={{ marginTop: 14, display: "flex", gap: 8 }}>
-            <button style={{ padding: "8px 14px", fontSize: 12, fontWeight: 600, background: C.forest, color: "#fff", border: "none", borderRadius: 6, cursor: "pointer" }}>📥 Download PDF</button>
-            <button style={{ padding: "8px 14px", fontSize: 12, fontWeight: 600, background: "#fff", color: C.forest, border: `1px solid ${C.forest}`, borderRadius: 6, cursor: "pointer" }}>🌐 Arabic version</button>
-            <button onClick={reset} style={{ padding: "8px 14px", fontSize: 12, color: C.muted, background: "transparent", border: `1px solid ${C.line}`, borderRadius: 6, cursor: "pointer" }}>↺ {t.reset}</button>
+          <button
+            className="assistant-cta"
+            onClick={() => setActive("assistant")}
+          >
+            <span className="ai-orb">AI</span>
+            <div>
+              <strong>Ask the morning brief</strong>
+              <small>“What should I look at first today?”</small>
+            </div>
+            <Icon name="chevron" />
+          </button>
+        </Panel>
+      </div>
+      <Panel
+        title="Revenue and dispatch trend"
+        subtitle="Last six months, sample view"
+        className="full-panel"
+      >
+        <div className="chart-summary">
+          <div>
+            <span>Revenue</span>
+            <strong>₹21.8 Cr</strong>
+            <small>Six-month total</small>
+          </div>
+          <div>
+            <span>Dispatched</span>
+            <strong>16,420 MT</strong>
+            <small>Six-month total</small>
           </div>
         </div>
-      )}
-    </div>
+        <BarChart
+          values={[2.8, 3.1, 3.3, 3.4, 3.6, 3.84]}
+          labels={["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]}
+          accent
+        />
+      </Panel>
+    </>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// MODULE 5: SOURCING RADAR
-// ═══════════════════════════════════════════════════════════════
-function SourcingModule({ t }) {
-  const stateColor = (s) => ({ ok: C.green, watch: C.amber, alert: C.red }[s]);
-  const stateBg = (s) => ({ ok: C.greenBg, watch: C.amberBg, alert: C.redBg }[s]);
-  const stateBd = (s) => ({ ok: C.greenBd, watch: C.amberBd, alert: C.redBd }[s]);
-
-  const { priceSeries } = t.sourcing;
-  const minP = Math.min(...priceSeries.map(p => p.p));
-  const maxP = Math.max(...priceSeries.map(p => p.p));
-  const chartW = 560, chartH = 160, pad = 30;
-
-  const pathD = priceSeries.map((pt, i) => {
-    const x = pad + (i / (priceSeries.length - 1)) * (chartW - pad * 2);
-    const y = chartH - pad - ((pt.p - minP) / (maxP - minP)) * (chartH - pad * 2);
-    return `${i === 0 ? "M" : "L"} ${x} ${y}`;
-  }).join(" ");
-
+function Sales({ onExport }) {
+  const mix = [
+    { name: "MG Kraft", share: 34, color: "#0c4b83" },
+    { name: "Tissue", share: 29, color: "#12a6a2" },
+    { name: "Poster", share: 19, color: "#f08a32" },
+    { name: "Trading grades", share: 18, color: "#9ab6c9" },
+  ];
   return (
-    <div style={{ background: C.white, borderRadius: 14, border: `1px solid ${C.line}`, overflow: "hidden" }}>
-      {/* Header */}
-      <div style={{ padding: "16px 20px", background: C.forestDk, color: "#fff" }}>
-        <div style={{ fontSize: 13, fontWeight: 700, letterSpacing: 1.5, color: C.kraftL, textTransform: "uppercase" }}>{t.sourcing.title}</div>
-        <div style={{ fontSize: 12.5, marginTop: 4, opacity: 0.85 }}>{t.sourcing.subtitle}</div>
+    <>
+      <ReportIntro report={reports.sales} onExport={onExport} />
+      <div className="kpi-grid four">
+        <KpiCard
+          label="Net sales"
+          value="₹3.84 Cr"
+          change="+8.4%"
+          note="sample month"
+          trend={[31, 34, 36, 33, 39, 44, 48]}
+          tone="green"
+        />
+        <KpiCard
+          label="Order volume"
+          value="3,180 MT"
+          change="+5.7%"
+          note="new orders received"
+          trend={[36, 37, 40, 42, 40, 45, 47]}
+        />
+        <KpiCard
+          label="Average realisation"
+          value="₹12,075/MT"
+          change="+2.3%"
+          note="across all grades"
+          trend={[11, 11.3, 11.5, 11.4, 11.8, 12, 12.1]}
+        />
+        <KpiCard
+          label="Open pipeline"
+          value="₹2.26 Cr"
+          change="31 enquiries"
+          note="weighted value ₹1.42 Cr"
+          trend={[19, 22, 21, 24, 27, 29, 31]}
+          tone="orange"
+        />
       </div>
+      <div className="dashboard-grid equal">
+        <Panel title="Monthly revenue" subtitle="₹ crore, illustrative">
+          <BarChart
+            values={[2.8, 3.1, 3.3, 3.4, 3.6, 3.84]}
+            labels={["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"]}
+            accent
+          />
+        </Panel>
+        <Panel title="Product mix" subtitle="Share of net sales">
+          <div className="mix-layout">
+            <div
+              className="segmented-donut"
+              style={{
+                background: `conic-gradient(#0c4b83 0 34%, #12a6a2 34% 63%, #f08a32 63% 82%, #9ab6c9 82%)`,
+              }}
+            >
+              <div>
+                <strong>₹3.84 Cr</strong>
+                <span>Total</span>
+              </div>
+            </div>
+            <div className="legend">
+              {mix.map((x) => (
+                <div key={x.name}>
+                  <i style={{ background: x.color }} />
+                  <span>{x.name}</span>
+                  <strong>{x.share}%</strong>
+                </div>
+              ))}
+            </div>
+          </div>
+        </Panel>
+      </div>
+      <div className="dashboard-grid wide-left">
+        <Panel
+          title="Sales by market"
+          subtitle="Domestic and export performance"
+        >
+          <div className="market-list">
+            <div>
+              <span>West India</span>
+              <div>
+                <i style={{ width: "82%" }} />
+              </div>
+              <strong>₹1.46 Cr</strong>
+            </div>
+            <div>
+              <span>North India</span>
+              <div>
+                <i style={{ width: "64%" }} />
+              </div>
+              <strong>₹1.12 Cr</strong>
+            </div>
+            <div>
+              <span>Exports</span>
+              <div>
+                <i style={{ width: "52%" }} />
+              </div>
+              <strong>₹0.92 Cr</strong>
+            </div>
+            <div>
+              <span>Other domestic</span>
+              <div>
+                <i style={{ width: "24%" }} />
+              </div>
+              <strong>₹0.34 Cr</strong>
+            </div>
+          </div>
+        </Panel>
+        <Panel title="Pipeline movement" subtitle="Current enquiry stages">
+          <div className="funnel">
+            <div style={{ width: "100%" }}>
+              <span>31 enquiries</span>
+              <strong>₹2.26 Cr</strong>
+            </div>
+            <div style={{ width: "82%" }}>
+              <span>18 qualified</span>
+              <strong>₹1.72 Cr</strong>
+            </div>
+            <div style={{ width: "62%" }}>
+              <span>11 quoted</span>
+              <strong>₹1.18 Cr</strong>
+            </div>
+            <div style={{ width: "41%" }}>
+              <span>6 likely</span>
+              <strong>₹0.74 Cr</strong>
+            </div>
+          </div>
+        </Panel>
+      </div>
+      <Panel title="Top orders this month" subtitle="Sample order register">
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Customer</th>
+                <th>Product</th>
+                <th>Market</th>
+                <th>Quantity</th>
+                <th>Value</th>
+                <th>Status</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>Emirates Trading</td>
+                <td>Soft tissue 17 GSM</td>
+                <td>Export</td>
+                <td>160 MT</td>
+                <td>₹24.6L</td>
+                <td>
+                  <Status tone="green">Confirmed</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>Horizon Foods</td>
+                <td>MG Kraft 80</td>
+                <td>West India</td>
+                <td>132 MT</td>
+                <td>₹18.2L</td>
+                <td>
+                  <Status tone="blue">In production</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>Northstar Paper</td>
+                <td>MG Poster 90</td>
+                <td>North India</td>
+                <td>118 MT</td>
+                <td>₹16.8L</td>
+                <td>
+                  <Status tone="amber">Awaiting PO</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>Coastal Consumer</td>
+                <td>Brown tissue 22</td>
+                <td>South India</td>
+                <td>96 MT</td>
+                <td>₹13.1L</td>
+                <td>
+                  <Status tone="green">Confirmed</Status>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </>
+  );
+}
 
-      {/* AI brief */}
-      <div style={{ padding: 16, background: C.amberBg, borderBottom: `1px solid ${C.amberBd}` }}>
-        <div style={{ display: "flex", gap: 12, alignItems: "flex-start" }}>
-          <div style={{ fontSize: 22, lineHeight: 1 }}>📈</div>
-          <div style={{ flex: 1 }}>
-            <div style={{ fontSize: 12, fontWeight: 700, color: C.amber, marginBottom: 4, letterSpacing: 0.5 }}>AI PRICE FORECAST</div>
-            <div style={{ fontSize: 13.5, color: C.charcoal, lineHeight: 1.6 }}>{t.sourcing.aiBrief}</div>
-            <button style={{
-              marginTop: 10, padding: "7px 14px", fontSize: 12, fontWeight: 600,
-              background: C.forest, color: "#fff", border: "none", borderRadius: 6, cursor: "pointer"
-            }}>
-              {t.sourcing.applyAction} →
-            </button>
+function Marketing({ onExport }) {
+  return (
+    <>
+      <ReportIntro report={reports.marketing} onExport={onExport} />
+      <div className="demo-banner compact">
+        <strong>Sample campaign data</strong>
+        <span>
+          This report demonstrates how email tools, CRM data and enquiries could
+          appear together.
+        </span>
+      </div>
+      <div className="kpi-grid five">
+        <KpiCard
+          label="Emails delivered"
+          value="24,860"
+          change="98.2%"
+          note="delivery rate"
+        />
+        <KpiCard
+          label="Unique opens"
+          value="9,842"
+          change="39.6%"
+          note="+4.2 pts vs average"
+          tone="green"
+        />
+        <KpiCard
+          label="Link clicks"
+          value="2,214"
+          change="8.9%"
+          note="click-through rate"
+        />
+        <KpiCard
+          label="Replies"
+          value="486"
+          change="2.0%"
+          note="human responses"
+          tone="orange"
+        />
+        <KpiCard
+          label="Qualified enquiries"
+          value="74"
+          change="15.2%"
+          note="of replies"
+          tone="green"
+        />
+      </div>
+      <div className="dashboard-grid wide-left">
+        <Panel title="Email performance funnel" subtitle="Last 30 days">
+          <div className="email-funnel">
+            <div>
+              <span>Delivered</span>
+              <strong>24,860</strong>
+              <i style={{ width: "100%" }} />
+            </div>
+            <div>
+              <span>Opened</span>
+              <strong>9,842</strong>
+              <i style={{ width: "39.6%" }} />
+            </div>
+            <div>
+              <span>Clicked</span>
+              <strong>2,214</strong>
+              <i style={{ width: "22.5%" }} />
+            </div>
+            <div>
+              <span>Replied</span>
+              <strong>486</strong>
+              <i style={{ width: "22%" }} />
+            </div>
+            <div>
+              <span>Qualified</span>
+              <strong>74</strong>
+              <i style={{ width: "15.2%" }} />
+            </div>
+          </div>
+        </Panel>
+        <Panel title="Engagement quality" subtitle="Useful owner indicators">
+          <div className="donut-row">
+            <Donut value={39.6} label="Open rate" color="#0c4b83" />
+            <Donut value={8.9} label="Click rate" color="#12a6a2" />
+          </div>
+          <div className="insight-box">
+            <strong>What this means</strong>
+            <p>
+              Subject lines are working. The next opportunity is improving the
+              call to action after a recipient opens the email.
+            </p>
+          </div>
+        </Panel>
+      </div>
+      <Panel
+        title="Campaign performance"
+        subtitle="Compare results without opening multiple tools"
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Campaign</th>
+                <th>Audience</th>
+                <th>Delivered</th>
+                <th>Open rate</th>
+                <th>Click rate</th>
+                <th>Replies</th>
+                <th>Outcome</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Soft tissue export range</strong>
+                  <small>Sent 18 Nov</small>
+                </td>
+                <td>Export buyers</td>
+                <td>5,420</td>
+                <td>46.8%</td>
+                <td>12.1%</td>
+                <td>164</td>
+                <td>
+                  <Status tone="green">Best performer</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Recycled kraft availability</strong>
+                  <small>Sent 11 Nov</small>
+                </td>
+                <td>Domestic converters</td>
+                <td>7,180</td>
+                <td>41.2%</td>
+                <td>9.4%</td>
+                <td>137</td>
+                <td>
+                  <Status tone="green">Strong</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>November product update</strong>
+                  <small>Sent 4 Nov</small>
+                </td>
+                <td>All contacts</td>
+                <td>9,640</td>
+                <td>34.6%</td>
+                <td>6.2%</td>
+                <td>143</td>
+                <td>
+                  <Status tone="blue">Average</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Dormant buyer reactivation</strong>
+                  <small>Sent 28 Oct</small>
+                </td>
+                <td>Inactive accounts</td>
+                <td>2,620</td>
+                <td>27.9%</td>
+                <td>4.1%</td>
+                <td>42</td>
+                <td>
+                  <Status tone="amber">Needs revision</Status>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+      <div className="dashboard-grid equal">
+        <Panel
+          title="Best-performing content"
+          subtitle="Based on clicks and replies"
+        >
+          <div className="rank-list">
+            <div>
+              <b>1</b>
+              <span>
+                <strong>Product specification sheet</strong>
+                <small>842 clicks</small>
+              </span>
+              <em>38%</em>
+            </div>
+            <div>
+              <b>2</b>
+              <span>
+                <strong>Request a sample</strong>
+                <small>604 clicks</small>
+              </span>
+              <em>27%</em>
+            </div>
+            <div>
+              <b>3</b>
+              <span>
+                <strong>Recycled paper credentials</strong>
+                <small>418 clicks</small>
+              </span>
+              <em>19%</em>
+            </div>
+          </div>
+        </Panel>
+        <Panel title="AI campaign note" subtitle="Plain-language summary">
+          <div className="ai-note">
+            <span className="ai-orb">AI</span>
+            <div>
+              <p>
+                The soft tissue export campaign generated the most qualified
+                interest. Buyers who opened the specification sheet were three
+                times more likely to reply.
+              </p>
+              <button>Draft a follow-up audience</button>
+            </div>
+          </div>
+        </Panel>
+      </div>
+    </>
+  );
+}
+
+function Operations({ onExport }) {
+  const orders = [
+    {
+      id: "JS-1847",
+      customer: "Horizon Foods",
+      product: "MG Kraft 80",
+      qty: "120 MT",
+      promise: "Today, 6 PM",
+      confidence: 94,
+      tone: "green",
+      note: "QA released. Truck at gate.",
+    },
+    {
+      id: "JS-1852",
+      customer: "Emirates Trading",
+      product: "Soft tissue 17",
+      qty: "80 MT",
+      promise: "Tomorrow, 10 AM",
+      confidence: 62,
+      tone: "amber",
+      note: "Three reels on moisture hold.",
+    },
+    {
+      id: "JS-1861",
+      customer: "Sri Lanka Paper Co.",
+      product: "MG Poster 90",
+      qty: "140 MT",
+      promise: "Thursday, 9 AM",
+      confidence: 41,
+      tone: "red",
+      note: "Production short by 28 MT.",
+    },
+    {
+      id: "JS-1864",
+      customer: "Coastal Consumer",
+      product: "Brown tissue 22",
+      qty: "72 MT",
+      promise: "Friday, 4 PM",
+      confidence: 91,
+      tone: "green",
+      note: "Ready to load.",
+    },
+  ];
+  return (
+    <>
+      <ReportIntro report={reports.operations} onExport={onExport} />
+      <div className="kpi-grid four">
+        <KpiCard
+          label="Production today"
+          value="168 MT"
+          change="96% plan"
+          note="across active lines"
+          trend={[82, 91, 88, 94, 96]}
+        />
+        <KpiCard
+          label="First-pass quality"
+          value="97.4%"
+          change="+0.8 pts"
+          note="without rework"
+          trend={[95, 96, 95.8, 97, 97.4]}
+          tone="green"
+        />
+        <KpiCard
+          label="Orders ready"
+          value="31 / 41"
+          change="76%"
+          note="stock, QA and docs ready"
+          trend={[61, 66, 68, 72, 76]}
+        />
+        <KpiCard
+          label="At-risk orders"
+          value="3"
+          change="2 urgent"
+          note="owner action recommended"
+          trend={[1, 1, 2, 4, 3]}
+          tone="orange"
+        />
+      </div>
+      <div className="dashboard-grid equal">
+        <Panel title="Plant utilisation" subtitle="Illustrative daily position">
+          <div className="util-list">
+            <div>
+              <span>
+                <strong>PM1</strong> MG Kraft
+              </span>
+              <div>
+                <i style={{ width: "88%" }} />
+              </div>
+              <b>88%</b>
+            </div>
+            <div>
+              <span>
+                <strong>PM2</strong> Tissue
+              </span>
+              <div>
+                <i style={{ width: "73%" }} />
+              </div>
+              <b>73%</b>
+            </div>
+            <div>
+              <span>
+                <strong>Converting</strong> Tissue products
+              </span>
+              <div>
+                <i style={{ width: "81%" }} />
+              </div>
+              <b>81%</b>
+            </div>
+          </div>
+        </Panel>
+        <Panel title="Quality watch" subtitle="Signals that require review">
+          <div className="quality-list">
+            <div>
+              <Status tone="red">Action</Status>
+              <span>
+                <strong>Moisture drift on PM2</strong>
+                <small>7.6% versus 7.0% demo limit</small>
+              </span>
+            </div>
+            <div>
+              <Status tone="amber">Watch</Status>
+              <span>
+                <strong>GSM variation on reel K2411</strong>
+                <small>Still within illustrative tolerance</small>
+              </span>
+            </div>
+            <div>
+              <Status tone="green">Clear</Status>
+              <span>
+                <strong>Brightness and tensile</strong>
+                <small>All recent tests within sample spec</small>
+              </span>
+            </div>
+          </div>
+        </Panel>
+      </div>
+      <Panel
+        title="Dispatch confidence"
+        subtitle="A single view of stock, QA release, documents and vehicle readiness"
+      >
+        <div className="order-cards">
+          {orders.map((o) => (
+            <div className="order-card" key={o.id}>
+              <div className="order-top">
+                <span>{o.id}</span>
+                <Status tone={o.tone}>{o.confidence}% confidence</Status>
+              </div>
+              <h3>{o.customer}</h3>
+              <p>
+                {o.product} · {o.qty}
+              </p>
+              <div className="order-promise">
+                <span>Promised</span>
+                <strong>{o.promise}</strong>
+              </div>
+              <small>{o.note}</small>
+            </div>
+          ))}
+        </div>
+      </Panel>
+      <Panel
+        title="AI operations brief"
+        subtitle="What the owner needs to know"
+      >
+        <div className="ai-note large">
+          <span className="ai-orb">AI</span>
+          <div>
+            <p>
+              Two orders need action. Moving 28 MT of MG Poster stock from
+              Warehouse North to Plant B would raise the Sri Lanka order's dispatch
+              confidence from 41% to an estimated 82%. The Emirates order needs
+              a QA decision before 2 PM.
+            </p>
+            <div className="button-row">
+              <button>Simulate stock transfer</button>
+              <button className="text-button">Open full order</button>
+            </div>
           </div>
         </div>
-      </div>
+      </Panel>
+    </>
+  );
+}
 
-      {/* Price chart */}
-      <div style={{ padding: "20px 20px 10px", background: "#FBFCFA", borderBottom: `1px solid ${C.lineSoft}` }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, letterSpacing: 0.8, marginBottom: 8, textTransform: "uppercase" }}>OCC A — 14-day trend (₹/kg)</div>
-        <svg width="100%" viewBox={`0 0 ${chartW} ${chartH}`} preserveAspectRatio="xMidYMid meet" style={{ maxWidth: 560 }}>
-          {/* Grid lines */}
-          {[0, 0.33, 0.66, 1].map((f, i) => {
-            const y = pad + f * (chartH - pad * 2);
-            return <line key={i} x1={pad} y1={y} x2={chartW - pad} y2={y} stroke={C.lineSoft} strokeWidth="1" />;
-          })}
-          {/* Price line */}
-          <path d={pathD} stroke={C.kraft} strokeWidth="2.5" fill="none" />
-          {/* Area under */}
-          <path d={`${pathD} L ${chartW - pad} ${chartH - pad} L ${pad} ${chartH - pad} Z`} fill={C.kraft} opacity="0.1" />
-          {/* Dots */}
-          {priceSeries.map((pt, i) => {
-            const x = pad + (i / (priceSeries.length - 1)) * (chartW - pad * 2);
-            const y = chartH - pad - ((pt.p - minP) / (maxP - minP)) * (chartH - pad * 2);
-            return (
-              <g key={i}>
-                <circle cx={x} cy={y} r="3.5" fill={C.kraft} stroke="#fff" strokeWidth="1.5" />
-                {(i === 0 || i === priceSeries.length - 1) && (
-                  <text x={x} y={y - 10} fontSize="10" fill={C.forest} textAnchor="middle" fontWeight="700">₹{pt.p}</text>
-                )}
-                <text x={x} y={chartH - 8} fontSize="9" fill={C.muted} textAnchor="middle">{pt.d}</text>
-              </g>
-            );
-          })}
-        </svg>
+function Customers({ onExport }) {
+  return (
+    <>
+      <ReportIntro report={reports.customers} onExport={onExport} />
+      <div className="kpi-grid four">
+        <KpiCard
+          label="Active customers"
+          value="186"
+          change="+12"
+          note="ordered in last 90 days"
+        />
+        <KpiCard
+          label="Repeat order rate"
+          value="72%"
+          change="+4.1 pts"
+          note="illustrative cohort"
+          tone="green"
+        />
+        <KpiCard
+          label="Total outstanding"
+          value="₹64.2L"
+          change="₹18.4L >45d"
+          note="sample receivables"
+          tone="orange"
+        />
+        <KpiCard
+          label="Collection this month"
+          value="₹1.08 Cr"
+          change="86% target"
+          note="as of today"
+        />
       </div>
-
-      {/* Vendor scorecard */}
-      <div style={{ padding: 16 }}>
-        <div style={{ fontSize: 11, fontWeight: 700, color: C.muted, letterSpacing: 0.8, marginBottom: 10, textTransform: "uppercase" }}>Vendor scorecard</div>
-        <div style={{ display: "grid", gridTemplateColumns: "repeat(auto-fit, minmax(280px, 1fr))", gap: 10 }}>
-          {t.sourcing.vendors.map((v, i) => (
-            <div key={i} style={{
-              padding: 14, background: stateBg(v.state),
-              border: `1px solid ${stateBd(v.state)}`, borderRadius: 10,
-              borderLeft: `4px solid ${stateColor(v.state)}`,
-              animation: `slideUp 0.3s ease ${i * 0.05}s both`
-            }}>
-              <div style={{ display: "flex", justifyContent: "space-between", alignItems: "flex-start", marginBottom: 6 }}>
-                <div>
-                  <div style={{ fontSize: 13, fontWeight: 700, color: C.charcoal }}>{v.name}</div>
-                  <div style={{ fontSize: 11, color: C.muted, marginTop: 2 }}>{v.grade}</div>
-                </div>
-                <div style={{ textAlign: "right" }}>
-                  <div style={{ fontSize: 20, fontWeight: 700, color: stateColor(v.state), lineHeight: 1 }}>{v.lotScore}</div>
-                  <div style={{ fontSize: 9, color: C.muted, letterSpacing: 0.5 }}>LOT SCORE</div>
-                </div>
+      <div className="dashboard-grid equal">
+        <Panel title="Outstanding by age" subtitle="Where follow-up is needed">
+          <div className="aging-bars">
+            <div>
+              <span>0–30 days</span>
+              <div>
+                <i style={{ width: "100%" }} />
               </div>
-              <div style={{ fontSize: 12, color: C.charcoal, lineHeight: 1.5, margin: "8px 0" }}>{v.note}</div>
-              <div style={{ display: "flex", gap: 6, fontSize: 10, flexWrap: "wrap" }}>
-                <span style={{ padding: "3px 8px", background: "#fff", border: `1px solid ${stateBd(v.state)}`, borderRadius: 4, fontWeight: 600 }}>Price: {v.priceRisk}</span>
-                <span style={{ padding: "3px 8px", background: "#fff", border: `1px solid ${stateBd(v.state)}`, borderRadius: 4, fontWeight: 600 }}>Delay: {v.delayRisk}</span>
+              <strong>₹31.8L</strong>
+            </div>
+            <div>
+              <span>31–45 days</span>
+              <div>
+                <i style={{ width: "54%" }} />
+              </div>
+              <strong>₹17.1L</strong>
+            </div>
+            <div>
+              <span>46–90 days</span>
+              <div>
+                <i className="warn" style={{ width: "35%" }} />
+              </div>
+              <strong>₹11.2L</strong>
+            </div>
+            <div>
+              <span>90+ days</span>
+              <div>
+                <i className="risk" style={{ width: "13%" }} />
+              </div>
+              <strong>₹4.1L</strong>
+            </div>
+          </div>
+        </Panel>
+        <Panel
+          title="Customer health"
+          subtitle="Sample portfolio classification"
+        >
+          <div className="donut-row">
+            <Donut value={78} label="Healthy" color="#168a62" />
+            <Donut value={14} label="Watch" color="#e49a2f" />
+          </div>
+          <div className="health-note">
+            <span>
+              <i className="green" />
+              145 healthy
+            </span>
+            <span>
+              <i className="amber" />
+              26 watch
+            </span>
+            <span>
+              <i className="red" />
+              15 action
+            </span>
+          </div>
+        </Panel>
+      </div>
+      <Panel
+        title="Collection priorities"
+        subtitle="Accounts ordered by urgency"
+      >
+        <div className="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Account</th>
+                <th>Outstanding</th>
+                <th>Oldest invoice</th>
+                <th>Recent order</th>
+                <th>Suggested follow-up</th>
+                <th>Priority</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr>
+                <td>
+                  <strong>Northstar Paper</strong>
+                  <small>North India</small>
+                </td>
+                <td>₹8.4L</td>
+                <td>67 days</td>
+                <td>₹16.8L</td>
+                <td>Owner call before dispatch release</td>
+                <td>
+                  <Status tone="red">High</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Metro Converters</strong>
+                  <small>West India</small>
+                </td>
+                <td>₹5.7L</td>
+                <td>51 days</td>
+                <td>₹9.2L</td>
+                <td>Share statement and confirm date</td>
+                <td>
+                  <Status tone="amber">Medium</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Coastal Consumer</strong>
+                  <small>South India</small>
+                </td>
+                <td>₹4.3L</td>
+                <td>38 days</td>
+                <td>₹13.1L</td>
+                <td>Friendly reminder with documents</td>
+                <td>
+                  <Status tone="blue">Normal</Status>
+                </td>
+              </tr>
+              <tr>
+                <td>
+                  <strong>Emirates Trading</strong>
+                  <small>Export</small>
+                </td>
+                <td>₹3.8L</td>
+                <td>29 days</td>
+                <td>₹24.6L</td>
+                <td>No action required today</td>
+                <td>
+                  <Status tone="green">Healthy</Status>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+function Sustainability({ onExport }) {
+  return (
+    <>
+      <ReportIntro report={reports.sustainability} onExport={onExport} />
+      <div className="demo-banner compact">
+        <strong>Illustrative ESG view</strong>
+        <span>
+          Definitions, targets and calculation methods would be agreed with the
+          business before live reporting.
+        </span>
+      </div>
+      <div className="kpi-grid four">
+        <KpiCard
+          label="Recycled fibre share"
+          value="86%"
+          change="+3 pts"
+          note="sample production mix"
+          tone="green"
+        />
+        <KpiCard
+          label="Water intensity"
+          value="8.6 m³/MT"
+          change="−5.4%"
+          note="vs sample baseline"
+          tone="green"
+        />
+        <KpiCard
+          label="Energy intensity"
+          value="612 kWh/MT"
+          change="−2.8%"
+          note="illustrative meter data"
+        />
+        <KpiCard
+          label="Waste recovered"
+          value="94%"
+          change="+1.6 pts"
+          note="reused or recycled"
+          tone="green"
+        />
+      </div>
+      <div className="dashboard-grid equal">
+        <Panel
+          title="Resource intensity trend"
+          subtitle="Indexed per tonne produced"
+        >
+          <div className="resource-lines">
+            <div className="resource-head">
+              <span>
+                <i className="water" />
+                Water
+              </span>
+              <span>
+                <i className="energy" />
+                Energy
+              </span>
+            </div>
+            <svg
+              viewBox="0 0 640 230"
+              role="img"
+              aria-label="Water and energy intensity trend"
+            >
+              <g className="grid-lines">
+                <line x1="40" y1="30" x2="620" y2="30" />
+                <line x1="40" y1="90" x2="620" y2="90" />
+                <line x1="40" y1="150" x2="620" y2="150" />
+                <line x1="40" y1="210" x2="620" y2="210" />
+              </g>
+              <polyline
+                className="line water"
+                points="45,48 155,66 265,82 375,104 485,119 615,138"
+              />
+              <polyline
+                className="line energy"
+                points="45,78 155,72 265,95 375,102 485,128 615,122"
+              />
+              {["Jun", "Jul", "Aug", "Sep", "Oct", "Nov"].map((x, i) => (
+                <text key={x} x={45 + i * 114} y="228">
+                  {x}
+                </text>
+              ))}
+            </svg>
+          </div>
+        </Panel>
+        <Panel title="Recycled fibre mix" subtitle="Illustrative current month">
+          <div className="mix-layout vertical">
+            <div
+              className="segmented-donut large"
+              style={{
+                background: `conic-gradient(#168a62 0 86%, #d7e1e7 86%)`,
+              }}
+            >
+              <div>
+                <strong>86%</strong>
+                <span>Recycled</span>
+              </div>
+            </div>
+            <div className="sustain-note">
+              <strong>Owner view</strong>
+              <p>
+                A live version could combine weighbridge, purchase and
+                production data, with an audit trail for each calculation.
+              </p>
+            </div>
+          </div>
+        </Panel>
+      </div>
+      <Panel
+        title="What this report could answer"
+        subtitle="Built for practical decisions and customer requests"
+      >
+        <div className="question-grid">
+          <div>
+            <strong>Customer questionnaires</strong>
+            <p>
+              Answer recycled content, resource intensity and certification
+              questions from one approved source.
+            </p>
+          </div>
+          <div>
+            <strong>Monthly operating review</strong>
+            <p>
+              See resource use per tonne by machine, grade, shift or production
+              period.
+            </p>
+          </div>
+          <div>
+            <strong>Target tracking</strong>
+            <p>
+              Compare actual performance with a target and explain the main
+              variance.
+            </p>
+          </div>
+          <div>
+            <strong>Evidence pack</strong>
+            <p>
+              Keep source readings and calculation notes ready for internal or
+              external review.
+            </p>
+          </div>
+        </div>
+      </Panel>
+    </>
+  );
+}
+
+const assistantAnswers = {
+  "What needs my attention today?":
+    "Two dispatch commitments need attention first. Order JS-1861 has a production shortage and JS-1852 needs a QA decision before 2 PM. Collections are the next priority: ₹18.4L will cross 45 days this week across seven accounts.",
+  "Which email campaign performed best?":
+    "The sample 'Soft tissue export range' campaign performed best. It delivered a 46.8% open rate, 12.1% click rate and 164 replies. Recipients who opened the specification sheet were the strongest follow-up audience.",
+  "Show orders at risk":
+    "Three sample orders are currently at risk. JS-1861 is urgent at 41% dispatch confidence. JS-1852 is at 62% because of a moisture hold. A third domestic order is waiting for vehicle confirmation.",
+  "Who should collections call first?":
+    "Northstar Paper should be called first. The account has ₹8.4L outstanding, the oldest invoice is 67 days, and a new ₹16.8L order is awaiting the next commercial decision.",
+};
+
+function Assistant() {
+  const [messages, setMessages] = useState([
+    {
+      role: "ai",
+      text: "Good morning. I can explain any report in simple language. Try one of the questions below, or type your own.",
+    },
+  ]);
+  const [input, setInput] = useState("");
+  const ask = (question) => {
+    if (!question.trim()) return;
+    const answer =
+      assistantAnswers[question] ||
+      "In a live version, I would search the connected sales, production, dispatch and finance data, then answer with the source records. This prototype is using illustrative responses only.";
+    setMessages((m) => [
+      ...m,
+      { role: "user", text: question },
+      { role: "ai", text: answer },
+    ]);
+    setInput("");
+  };
+  return (
+    <div className="assistant-page">
+      <div className="assistant-hero">
+        <span className="ai-orb large">AI</span>
+        <div>
+          <div className="eyebrow">ARQ data assistant</div>
+          <h1>Ask the business in plain language</h1>
+          <p>
+            Designed for owners and teams who want an answer without opening
+            five reports.
+          </p>
+        </div>
+      </div>
+      <div className="assistant-shell">
+        <div className="chat-stream">
+          {messages.map((m, i) => (
+            <div className={`message ${m.role}`} key={i}>
+              {m.role === "ai" && <span className="ai-orb">AI</span>}
+              <div>
+                {m.text}
+                {m.role === "ai" && i > 0 && (
+                  <small>Sample answer · based on prototype data</small>
+                )}
               </div>
             </div>
           ))}
         </div>
+        <div className="prompt-chips">
+          {Object.keys(assistantAnswers).map((q) => (
+            <button key={q} onClick={() => ask(q)}>
+              {q}
+            </button>
+          ))}
+        </div>
+        <form
+          className="chat-input"
+          onSubmit={(e) => {
+            e.preventDefault();
+            ask(input);
+          }}
+        >
+          <input
+            value={input}
+            onChange={(e) => setInput(e.target.value)}
+            placeholder="Ask about sales, email, orders, quality or collections…"
+          />
+          <button type="submit">Ask ARQ</button>
+        </form>
+      </div>
+      <div className="assistant-trust">
+        <div>
+          <strong>Answers with context</strong>
+          <span>
+            Each response can show the report, row or document it came from.
+          </span>
+        </div>
+        <div>
+          <strong>Works in your language</strong>
+          <span>
+            English, Hindi and regional languages can be supported in the live system.
+          </span>
+        </div>
+        <div>
+          <strong>Access stays controlled</strong>
+          <span>
+            Owners and teams only see the information allowed for their role.
+          </span>
+        </div>
       </div>
     </div>
   );
 }
 
-// ═══════════════════════════════════════════════════════════════
-// MAIN APP
-// ═══════════════════════════════════════════════════════════════
-export default function App() {
-  const [lang, setLang] = useState("en");
-  const [active, setActive] = useState("copilot");
-  const [savings, setSavings] = useState(284736);
-  const t = T[lang];
-
-  useEffect(() => {
-    const iv = setInterval(() => setSavings((p) => p + Math.floor(Math.random() * 85 + 25)), 2500);
-    return () => clearInterval(iv);
-  }, []);
-
-  const RENDER = {
-    copilot: <CopilotModule t={t} />,
-    quality: <QualityModule t={t} />,
-    dispatch: <DispatchModule t={t} />,
-    docs: <DocsModule t={t} />,
-    sourcing: <SourcingModule t={t} />
-  };
-
+function Blueprint({ setActive }) {
   return (
-    <div style={{
-      minHeight: "100vh",
-      background: `linear-gradient(180deg, ${C.paperBg} 0%, #F3EEE5 100%)`,
-      fontFamily: "'Segoe UI', system-ui, -apple-system, sans-serif",
-      color: C.charcoal
-    }}>
-      <style>{`
-        @keyframes slideUp { from { opacity: 0; transform: translateY(10px); } to { opacity: 1; transform: translateY(0); } }
-        @keyframes pulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.35; } }
-        * { box-sizing: border-box; }
-        body { margin: 0; }
-        button:active { transform: scale(0.97); }
-      `}</style>
-
-      {/* TOP HEADER */}
-      <div style={{
-        background: C.forest,
-        color: "#fff",
-        padding: "14px 24px",
-        borderBottom: `3px solid ${C.kraft}`
-      }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", gap: 14, flexWrap: "wrap" }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 12 }}>
-            <div style={{ width: 40, height: 40, borderRadius: 10, background: C.kraft, display: "flex", alignItems: "center", justifyContent: "center", fontSize: 22 }}>📜</div>
-            <div>
-              <div style={{ fontSize: 10.5, color: C.kraftL, fontWeight: 700, letterSpacing: 2 }}>{t.brand}</div>
-              <div style={{ fontSize: 17, fontWeight: 700, marginTop: 2 }}>{t.appName}</div>
-            </div>
-          </div>
-
-          {/* Language toggle */}
-          <div style={{ display: "flex", background: "rgba(255,255,255,0.1)", borderRadius: 8, padding: 3 }}>
-            {[["en", "EN"], ["hi", "हि"], ["gu", "ગુ"]].map(([k, lbl]) => (
-              <button key={k} onClick={() => setLang(k)} style={{
-                padding: "6px 14px", fontSize: 13, fontWeight: 600, minWidth: 42,
-                background: lang === k ? C.kraft : "transparent",
-                color: lang === k ? "#fff" : "rgba(255,255,255,0.75)",
-                border: "none", borderRadius: 6, cursor: "pointer", transition: "all 0.2s"
-              }}>{lbl}</button>
-            ))}
-          </div>
-        </div>
-      </div>
-
-      {/* SAVINGS TICKER */}
-      <div style={{ background: C.forestDk, padding: "10px 24px", color: "#fff" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10 }}>
-          <div style={{ display: "flex", alignItems: "center", gap: 10 }}>
-            <span style={{ width: 8, height: 8, borderRadius: 4, background: "#10B981", animation: "pulse 1.5s infinite" }} />
-            <span style={{ fontSize: 11, color: C.kraftL, fontWeight: 600, letterSpacing: 1 }}>{t.live}</span>
-            <span style={{ fontSize: 12, color: "rgba(255,255,255,0.7)" }}>·  {t.savingsTicker}</span>
-          </div>
-          <div style={{ fontSize: 22, fontWeight: 700, color: "#fff", fontFamily: "'Georgia', serif" }}>
-            ₹ {savings.toLocaleString("en-IN")}
-          </div>
-        </div>
-      </div>
-
-      {/* HERO */}
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "24px 24px 0" }}>
-        <div style={{ fontSize: 15, color: C.muted, fontStyle: "italic", marginBottom: 16 }}>{t.appSub}</div>
-      </div>
-
-      {/* MODULE TABS */}
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "0 24px", display: "flex", gap: 8, flexWrap: "wrap", borderBottom: `1px solid ${C.line}` }}>
-        {MODULE_KEYS.map((k) => (
-          <button key={k} onClick={() => setActive(k)} style={{
-            padding: "12px 18px",
-            background: active === k ? C.white : "transparent",
-            color: active === k ? C.forest : C.muted,
-            border: "none",
-            borderBottom: active === k ? `3px solid ${C.kraft}` : "3px solid transparent",
-            fontSize: 13.5,
-            fontWeight: active === k ? 700 : 500,
-            cursor: "pointer",
-            display: "flex", alignItems: "center", gap: 8,
-            transition: "all 0.2s"
-          }}>
-            <span style={{ fontSize: 18 }}>{MODULE_ICONS[k]}</span>
-            {t.modules[k].title}
+    <div className="blueprint-page">
+      <div className="blueprint-hero">
+        <div>
+          <div className="eyebrow">A platform shaped around your business</div>
+          <h1>One view for the owner. The right report for every team.</h1>
+          <p>
+            This prototype shows how commercial, operational and customer
+            information could come together. The live system would be designed
+            around the way ARQ Packaging already works.
+          </p>
+          <button
+            className="primary-button"
+            onClick={() => setActive("overview")}
+          >
+            Explore the prototype
           </button>
-        ))}
-      </div>
-
-      {/* MODULE HEADER + CONTENT */}
-      <div style={{ maxWidth: 1180, margin: "0 auto", padding: "22px 24px 60px" }}>
-        <div style={{ marginBottom: 18 }}>
-          <h2 style={{ fontSize: 22, fontWeight: 700, color: C.forest, margin: "0 0 4px", fontFamily: "'Georgia', serif" }}>{t.modules[active].title}</h2>
-          <p style={{ fontSize: 14, color: C.muted, margin: "0 0 10px", lineHeight: 1.55, maxWidth: 780 }}>{t.modules[active].desc}</p>
-          <div style={{
-            display: "inline-flex", alignItems: "center", gap: 6,
-            padding: "5px 12px", background: C.cream, border: `1px solid ${C.kraftL}`,
-            borderRadius: 18, fontSize: 12, fontWeight: 700, color: C.kraft
-          }}>💰 {t.modules[active].saving}</div>
         </div>
-
-        {RENDER[active]}
-      </div>
-
-      {/* FOOTER */}
-      <div style={{ borderTop: `1px solid ${C.line}`, padding: "18px 24px", background: "#fff" }}>
-        <div style={{ maxWidth: 1180, margin: "0 auto", display: "flex", justifyContent: "space-between", alignItems: "center", flexWrap: "wrap", gap: 10, fontSize: 12, color: C.muted }}>
-          <div>ARQ ONE AI Labs  ·  Simulation for Jani Sales  ·  Not a live system</div>
-          <div>arqoneailabs.space</div>
+        <div className="hero-image" aria-hidden="true">
+          <div>
+            <strong>8 reports</strong>
+            <span>in one owner view</span>
+          </div>
         </div>
       </div>
+      <div className="fact-strip">
+        <div>
+          <strong>4 sites</strong>
+          <span>Plants and warehouses (sample)</span>
+        </div>
+        <div>
+          <strong>50,000 tonnes</strong>
+          <span>Annual capacity (sample)</span>
+        </div>
+        <div>
+          <strong>6 markets</strong>
+          <span>Served (sample)</span>
+        </div>
+        <div>
+          <strong>100% dummy</strong>
+          <span>No real company data</span>
+        </div>
+      </div>
+      <div className="blueprint-section">
+        <div className="section-title">
+          <div className="eyebrow">How we would build it</div>
+          <h2>Measure first. Show the design. Build what fits.</h2>
+          <p>
+            The same hands-on approach ARQ uses for growing businesses, applied
+            to a packaging business.
+          </p>
+        </div>
+        <div className="process-grid">
+          <div>
+            <b>01</b>
+            <h3>Understand the work</h3>
+            <p>
+              Sit with the owner and teams to identify the reports, decisions
+              and data sources that matter most.
+            </p>
+            <small>Requirement session</small>
+          </div>
+          <div>
+            <b>02</b>
+            <h3>Refine this prototype</h3>
+            <p>
+              Replace assumptions with your terminology, report logic and a
+              small sample of approved data.
+            </p>
+            <small>Working demonstration</small>
+          </div>
+          <div>
+            <b>03</b>
+            <h3>Connect one priority area</h3>
+            <p>
+              Start with the report that gives the clearest value, test it with
+              users and improve it together.
+            </p>
+            <small>Focused pilot</small>
+          </div>
+          <div>
+            <b>04</b>
+            <h3>Grow the platform</h3>
+            <p>
+              Add reports, alerts, automations and assistants only when the
+              first area works well.
+            </p>
+            <small>Step-by-step expansion</small>
+          </div>
+        </div>
+      </div>
+      <div className="blueprint-section pale">
+        <div className="section-title">
+          <div className="eyebrow">Designed to work with what you use</div>
+          <h2>No need to change everything on day one</h2>
+        </div>
+        <div className="source-grid">
+          <span>ERP</span>
+          <span>Excel</span>
+          <span>Email tools</span>
+          <span>QA records</span>
+          <span>Dispatch sheets</span>
+          <span>WhatsApp</span>
+          <span>Shared folders</span>
+          <span>Paper registers</span>
+        </div>
+      </div>
+      <div className="trust-grid">
+        <div>
+          <h3>Your data stays yours</h3>
+          <p>
+            Ownership, export access and confidentiality would be agreed before
+            any live data is used.
+          </p>
+        </div>
+        <div>
+          <h3>Access for each role</h3>
+          <p>
+            Owners, managers and staff can each see the reports and actions
+            relevant to their work.
+          </p>
+        </div>
+        <div>
+          <h3>Clear source trail</h3>
+          <p>
+            Important answers can link back to the record, document or
+            calculation behind them.
+          </p>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+function Contact() {
+  return (
+    <div className="contact-page">
+      <div className="contact-card">
+        <div className="contact-copy">
+          <div className="eyebrow">Next step</div>
+          <h1>Let’s shape the first useful version together.</h1>
+          <p>
+            A short requirement session is enough to choose the reports that
+            matter most, clarify the sample data needed, and decide what the
+            next demonstration should show.
+          </p>
+          <div className="contact-actions">
+            <a
+              className="primary-button"
+              href="https://wa.me/919727067044"
+              target="_blank"
+              rel="noreferrer"
+            >
+              WhatsApp ARQ
+            </a>
+            <a
+              className="secondary-button"
+              href="mailto:contact@arqoneailabs.space"
+            >
+              Email us
+            </a>
+          </div>
+          <div className="contact-details">
+            <a href="tel:+919727067044">
+              <span>Call / WhatsApp</span>
+              <strong>+91 97270 67044</strong>
+            </a>
+            <a href="mailto:contact@arqoneailabs.space">
+              <span>Email</span>
+              <strong>contact@arqoneailabs.space</strong>
+            </a>
+            <a
+              href="https://arqoneailabs.space"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>Website</span>
+              <strong>arqoneailabs.space</strong>
+            </a>
+            <a
+              href="https://linkedin.com/company/arq-one-ai-labs"
+              target="_blank"
+              rel="noreferrer"
+            >
+              <span>LinkedIn</span>
+              <strong>ARQ One AI Labs</strong>
+            </a>
+          </div>
+        </div>
+        <div className="contact-logo">
+          <img src="/assets/arq-one-logo.png" alt="ARQ One AI Labs" />
+          <p>Custom software and AI for growing businesses</p>
+        </div>
+      </div>
+      <div className="contact-note">
+        <strong>What to bring to the conversation</strong>
+        <div>
+          <span>The three reports you review most often</span>
+          <span>One decision that takes too long today</span>
+          <span>A sample file with dummy or approved data</span>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+export default function App() {
+  const [active, setActive] = useState("overview");
+  const [period, setPeriod] = useState("Last 30 days");
+  const [plant, setPlant] = useState("All locations");
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [toast, setToast] = useState("");
+  const onExport = () => {
+    setToast("Demo report prepared. Export is simulated in this prototype.");
+    window.setTimeout(() => setToast(""), 3200);
+  };
+  const content = useMemo(
+    () =>
+      ({
+        overview: <Overview setActive={setActive} onExport={onExport} />,
+        sales: <Sales onExport={onExport} />,
+        marketing: <Marketing onExport={onExport} />,
+        operations: <Operations onExport={onExport} />,
+        customers: <Customers onExport={onExport} />,
+        sustainability: <Sustainability onExport={onExport} />,
+        assistant: <Assistant />,
+        blueprint: <Blueprint setActive={setActive} />,
+        contact: <Contact />,
+      })[active],
+    [active],
+  );
+  return (
+    <div className="app-shell">
+      <Sidebar
+        active={active}
+        setActive={setActive}
+        open={menuOpen}
+        setOpen={setMenuOpen}
+      />
+      {menuOpen && (
+        <button
+          className="overlay"
+          aria-label="Close menu"
+          onClick={() => setMenuOpen(false)}
+        />
+      )}
+      <div className="main-shell">
+        <Topbar
+          active={active}
+          period={period}
+          setPeriod={setPeriod}
+          plant={plant}
+          setPlant={setPlant}
+          setMenuOpen={setMenuOpen}
+        />
+        <main className="content">
+          {content}
+          <footer>
+            <span>ARQ Insight · Prototype by ARQ One AI Labs</span>
+            <span>Illustrative data only · No live systems connected</span>
+          </footer>
+        </main>
+      </div>
+      {toast && <div className="toast">{toast}</div>}
     </div>
   );
 }
